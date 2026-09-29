@@ -77,10 +77,5 @@ public enum DLSSPreset : uint
     /// <summary>
     /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
     /// </summary>
-    ePresetO = 15,
-
-    /// <summary>
-    /// Служебное значение количества элементов перечисления.
-    /// </summary>
-    eCount
+    ePresetO = 15
 }

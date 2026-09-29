@@ -133,6 +133,10 @@ public class PriorityChunkQueue
         lock (_sync)
         {
             _completed = true;
+            _count = 0;
+            for (int i = 0; i < _buckets.Length; i++)
+                _buckets[i].Clear();
+            _hashed.Clear();
             Monitor.PulseAll(_sync);
         }
     }

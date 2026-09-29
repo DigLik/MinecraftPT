@@ -4,10 +4,8 @@ using MinecraftPT.Engine.Abstractions.Graphics;
 using MinecraftPT.Game.World.Meshing;
 using MinecraftPT.Graphics.Vulkan;
 using MinecraftPT.ShaderCompiler;
-using Silk.NET.Direct3D.Compilers;
+using Slangc.NET;
 using Xunit;
-
-using DxcBuffer = Silk.NET.Direct3D.Compilers.Buffer;
 
 namespace MinecraftPT.Tests.Shading;
 
@@ -16,9 +14,9 @@ public unsafe class ShaderCompilerPipelineTests
     [Fact]
     public void StructMemoryLayout_MatchesHlslByteForByte()
     {
-        // 8.1 CameraData vs Camera (structs.hlsli / ConstantBuffer<Camera>)
+        // 8.1 CameraData vs Camera (structs.slang / ConstantBuffer<Camera>)
         int cameraSize = sizeof(CameraData);
-        Assert.Equal(288, cameraSize);
+        Assert.Equal(304, cameraSize);
 
         CameraData dummyCam = default;
         byte* pCam = (byte*)&dummyCam;
@@ -36,16 +34,20 @@ public unsafe class ShaderCompilerPipelineTests
         Assert.Equal(268, (int)((byte*)&dummyCam.JitterX - pCam));
         Assert.Equal(272, (int)((byte*)&dummyCam.CameraFwd - pCam));
         Assert.Equal(284, (int)((byte*)&dummyCam.JitterY - pCam));
+        Assert.Equal(288, (int)((byte*)&dummyCam.CameraMediumId - pCam));
+        Assert.Equal(292, (int)((byte*)&dummyCam.CameraMediumIor - pCam));
+        Assert.Equal(296, (int)((byte*)&dummyCam.Time - pCam));
+        Assert.Equal(300, (int)((byte*)&dummyCam.PrevTime - pCam));
 
-        // 8.2 ChunkVertex vs ChunkVertex (structs.hlsli)
+        // 8.2 ChunkVertex vs ChunkVertex (structs.slang)
         int chunkVertexSize = sizeof(ChunkVertex);
-        Assert.Equal(16, chunkVertexSize);
+        Assert.Equal(8, chunkVertexSize);
         Assert.Equal(0, (int)Marshal.OffsetOf<ChunkVertex>("<X>k__BackingField"));
-        Assert.Equal(4, (int)Marshal.OffsetOf<ChunkVertex>("<Y>k__BackingField"));
-        Assert.Equal(8, (int)Marshal.OffsetOf<ChunkVertex>("<Z>k__BackingField"));
-        Assert.Equal(12, (int)Marshal.OffsetOf<ChunkVertex>("<PackedData>k__BackingField"));
+        Assert.Equal(2, (int)Marshal.OffsetOf<ChunkVertex>("<Y>k__BackingField"));
+        Assert.Equal(4, (int)Marshal.OffsetOf<ChunkVertex>("<Z>k__BackingField"));
+        Assert.Equal(6, (int)Marshal.OffsetOf<ChunkVertex>("<PackedData>k__BackingField"));
 
-        // 8.3 InstanceData vs InstanceData (structs.hlsli)
+        // 8.3 InstanceData vs InstanceData (structs.slang)
         int instanceDataSize = sizeof(VulkanRenderPipeline.InstanceData);
         Assert.Equal(32, instanceDataSize);
         VulkanRenderPipeline.InstanceData dummyInst = default;
@@ -57,19 +59,60 @@ public unsafe class ShaderCompilerPipelineTests
         Assert.Equal(16, (int)((byte*)&dummyInst.VertexAddress - pInst));
         Assert.Equal(24, (int)((byte*)&dummyInst.IndexAddress - pInst));
 
-        // 8.4 MaterialData vs MaterialData (structs.hlsli)
+        // 8.4 MaterialData vs MaterialData (structs.slang)
         int materialDataSize = sizeof(MaterialData);
-        Assert.Equal(32, materialDataSize);
+        Assert.Equal(16, materialDataSize);
         MaterialData dummyMat = default;
         byte* pMat = (byte*)&dummyMat;
-        Assert.Equal(0, (int)((byte*)&dummyMat.Roughness - pMat));
-        Assert.Equal(4, (int)((byte*)&dummyMat.Metallic - pMat));
-        Assert.Equal(8, (int)((byte*)&dummyMat.Emission - pMat));
-        Assert.Equal(12, (int)((byte*)&dummyMat.Opacity - pMat));
-        Assert.Equal(16, (int)((byte*)&dummyMat.Type - pMat));
-        Assert.Equal(20, (int)((byte*)&dummyMat.Ior - pMat));
-        Assert.Equal(24, (int)((byte*)&dummyMat.Absorption - pMat));
-        Assert.Equal(28, (int)((byte*)&dummyMat.Pad - pMat));
+        Assert.Equal(0, (int)((byte*)&dummyMat.AbsorptionR - pMat));
+        Assert.Equal(2, (int)((byte*)&dummyMat.AbsorptionG - pMat));
+        Assert.Equal(4, (int)((byte*)&dummyMat.AbsorptionB - pMat));
+        Assert.Equal(6, (int)((byte*)&dummyMat.Ior - pMat));
+        Assert.Equal(8, (int)((byte*)&dummyMat.Type - pMat));
+        Assert.Equal(12, (int)((byte*)&dummyMat.Pad - pMat));
+
+        // 8.5 Wavefront Ray Queues Structures
+        Assert.Equal(32, sizeof(MinecraftPT.Graphics.Vulkan.Core.CompactRay));
+        Assert.Equal(22, (int)Marshal.OffsetOf<MinecraftPT.Graphics.Vulkan.Core.CompactRay>(nameof(MinecraftPT.Graphics.Vulkan.Core.CompactRay.PrevMisWeight)));
+        Assert.Equal(16, sizeof(MinecraftPT.Graphics.Vulkan.Core.HitRecord));
+        Assert.Equal(32, sizeof(MinecraftPT.Graphics.Vulkan.Core.ShadowRay));
+        Assert.Equal(1024, sizeof(MinecraftPT.Graphics.Vulkan.Core.WavefrontCounters));
+        Assert.Equal(64, sizeof(MinecraftPT.Graphics.Vulkan.Core.PrimaryPathState));
+        Assert.Equal(12, (int)Marshal.OffsetOf<MinecraftPT.Graphics.Vulkan.Core.WavefrontCounters>(nameof(MinecraftPT.Graphics.Vulkan.Core.WavefrontCounters.SampleIndex)));
+
+        // 8.6 Post-Processing Push Constants
+        Assert.Equal(24, sizeof(MinecraftPT.Graphics.Vulkan.Core.EyeAdaptationPushConstants));
+        Assert.Equal(16, sizeof(MinecraftPT.Graphics.Vulkan.Core.TonemapPushConstants));
+
+        // 8.7 AtmosphereParams vs AtmosphereParams (atmosphere.slang / ConstantBuffer<AtmosphereParams>)
+        int atmoSize = sizeof(MinecraftPT.Graphics.Vulkan.Core.AtmosphereParams);
+        Assert.Equal(128, atmoSize);
+
+        MinecraftPT.Graphics.Vulkan.Core.AtmosphereParams dummyAtmo = default;
+        byte* pAtmo = (byte*)&dummyAtmo;
+        Assert.Equal(0, (int)((byte*)&dummyAtmo.SunDirection - pAtmo));
+        Assert.Equal(12, (int)((byte*)&dummyAtmo.TimeOfDay - pAtmo));
+        Assert.Equal(16, (int)((byte*)&dummyAtmo.MoonDirection - pAtmo));
+        Assert.Equal(28, (int)((byte*)&dummyAtmo.DayFactor - pAtmo));
+        Assert.Equal(32, (int)((byte*)&dummyAtmo.SunIrradianceScale - pAtmo));
+        Assert.Equal(44, (int)((byte*)&dummyAtmo.NightFactor - pAtmo));
+        Assert.Equal(48, (int)((byte*)&dummyAtmo.CameraAltitudeKm - pAtmo));
+        Assert.Equal(52, (int)((byte*)&dummyAtmo.CloudBaseZ - pAtmo));
+        Assert.Equal(56, (int)((byte*)&dummyAtmo.CloudThickness - pAtmo));
+        Assert.Equal(60, (int)((byte*)&dummyAtmo.CloudCellSize - pAtmo));
+        Assert.Equal(64, (int)((byte*)&dummyAtmo.CloudSpeed - pAtmo));
+        Assert.Equal(68, (int)((byte*)&dummyAtmo.CloudCoverage - pAtmo));
+        Assert.Equal(72, (int)((byte*)&dummyAtmo.CloudMaxDist - pAtmo));
+        Assert.Equal(76, (int)((byte*)&dummyAtmo.CloudFlags - pAtmo));
+        Assert.Equal(80, (int)((byte*)&dummyAtmo.AerialMaxDist - pAtmo));
+        Assert.Equal(84, (int)((byte*)&dummyAtmo.AerialEnabled - pAtmo));
+        Assert.Equal(88, (int)((byte*)&dummyAtmo.WaterRippleStrength - pAtmo));
+        Assert.Equal(92, (int)((byte*)&dummyAtmo.WaterRippleSpeed - pAtmo));
+        Assert.Equal(96, (int)((byte*)&dummyAtmo.WaterFadeStart - pAtmo));
+        Assert.Equal(100, (int)((byte*)&dummyAtmo.WaterFadeEnd - pAtmo));
+        Assert.Equal(104, (int)((byte*)&dummyAtmo.WaterRippleEnabled - pAtmo));
+        Assert.Equal(108, (int)((byte*)&dummyAtmo.Pad0 - pAtmo));
+        Assert.Equal(112, (int)((byte*)&dummyAtmo.MoonIrradianceScale - pAtmo));
     }
 
     [Fact]
@@ -78,7 +121,22 @@ public unsafe class ShaderCompilerPipelineTests
         string shadersDir = FindShadersDirectory();
         Assert.True(Directory.Exists(shadersDir), $"Shaders directory exists at {shadersDir}");
 
-        string[] shaderFiles = ["raygen.hlsl", "chit.hlsl", "ahit.hlsl", "miss.hlsl"];
+        string[] shaderFiles = [
+            "wavefront_primary.slang",
+            "wavefront_spawn.slang",
+            "wavefront_intersect.slang",
+            "wavefront_binning.slang",
+            "wavefront_shade_opaque.slang",
+            "wavefront_shade_glass.slang",
+            "wavefront_shadow.slang",
+            "wavefront_prepare_indirect.slang",
+            "tonemap.slang",
+            "eye_adaptation.slang",
+            "atmosphere_transmittance.slang",
+            "atmosphere_multiscatter.slang",
+            "atmosphere_skyview.slang",
+            "atmosphere_aerial.slang"
+        ];
         var compiledShaders = new Dictionary<string, byte[]>();
 
         foreach (var shaderFile in shaderFiles)
@@ -86,8 +144,8 @@ public unsafe class ShaderCompilerPipelineTests
             string fullPath = Path.Combine(shadersDir, shaderFile);
             Assert.True(File.Exists(fullPath), $"Shader file {shaderFile} exists");
 
-            string hlslCode = File.ReadAllText(fullPath);
-            var (spvBytes, errors, status) = CompileHlslInProcess(hlslCode, fullPath, [shadersDir]);
+            string slangCode = File.ReadAllText(fullPath);
+            var (spvBytes, errors, status) = CompileSlangInProcess(slangCode, fullPath, [shadersDir]);
 
             Assert.True(status == 0 && spvBytes != null && spvBytes.Length > 0, $"Failed compiling {shaderFile}: {errors}");
             compiledShaders[shaderFile] = spvBytes;
@@ -108,25 +166,25 @@ public unsafe class ShaderCompilerPipelineTests
             RunSpirvValOnBinary(spvBytes, shaderFile);
         }
 
-        // Validate SPIR-V member decorations from raygen
-        if (compiledShaders.TryGetValue("raygen.hlsl", out var raygenSpv))
+        // Validate SPIR-V member decorations from wavefront_primary
+        if (compiledShaders.TryGetValue("wavefront_primary.slang", out var primarySpv))
         {
-            var decorations = ParseSpirvMemberOffsets(raygenSpv);
+            var decorations = ParseSpirvMemberOffsets(primarySpv);
             string? cameraKey = decorations.Keys.FirstOrDefault(k => k.Contains("Camera"));
             Assert.NotNull(cameraKey);
 
             if (cameraKey != null && decorations.TryGetValue(cameraKey, out var offsets))
             {
-                int[] expected = [0, 64, 128, 192, 204, 208, 220, 224, 240, 252, 256, 268, 272, 284];
+                int[] expected = [0, 64, 128, 192, 204, 208, 220, 224, 240, 252, 256, 268, 272, 284, 288, 292, 296, 300];
                 Assert.Equal(expected.Length, offsets.Count);
                 Assert.True(offsets.SequenceEqual(expected));
             }
         }
 
-        // Validate SPIR-V member decorations from chit
-        if (compiledShaders.TryGetValue("chit.hlsl", out var chitSpv))
+        // Validate SPIR-V member decorations from wavefront_shade_opaque
+        if (compiledShaders.TryGetValue("wavefront_shade_opaque.slang", out var opaqueSpv))
         {
-            var decorations = ParseSpirvMemberOffsets(chitSpv);
+            var decorations = ParseSpirvMemberOffsets(opaqueSpv);
 
             if (decorations.TryGetValue("InstanceData", out var instOffsets))
             {
@@ -136,108 +194,108 @@ public unsafe class ShaderCompilerPipelineTests
 
             if (decorations.TryGetValue("MaterialData", out var matOffsets))
             {
-                int[] expected = [0, 4, 8, 12, 16, 20, 24, 28];
+                int[] expected = [0, 6, 8, 12];
                 Assert.True(matOffsets.SequenceEqual(expected));
             }
 
             if (decorations.TryGetValue("ChunkVertex", out var vertOffsets))
             {
-                int[] expected = [0, 4, 8, 12];
+                int[] expected = [0, 2, 4, 6];
                 Assert.True(vertOffsets.SequenceEqual(expected));
             }
         }
+
+        // Validate SPIR-V member decorations from atmosphere_skyview
+        if (compiledShaders.TryGetValue("atmosphere_skyview.slang", out var skyViewSpv))
+        {
+            var decorations = ParseSpirvMemberOffsets(skyViewSpv);
+            string? atmoKey = decorations.Keys.FirstOrDefault(k => k.Contains("AtmosphereParams"));
+            Assert.NotNull(atmoKey);
+
+            if (atmoKey != null && decorations.TryGetValue(atmoKey, out var offsets))
+            {
+                int[] expected = [0, 12, 16, 28, 32, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112];
+                Assert.Equal(expected.Length, offsets.Count);
+                Assert.True(offsets.SequenceEqual(expected));
+            }
+        }
     }
 
     [Fact]
-    public void DxcIncludeHandler_QueryInterface_And_LoadSource()
+    public void Wavefront_Shaders_Contain_RayQuery_Instructions()
     {
         string shadersDir = FindShadersDirectory();
+        string primaryPath = Path.Combine(shadersDir, "wavefront_primary.slang");
+        string slangCode = File.ReadAllText(primaryPath);
 
-        using var handler = new DxcIncludeHandler([shadersDir]);
-        Assert.True(handler.NativePointer != null);
+        var (spvBytes, errors, status) = CompileSlangInProcess(slangCode, primaryPath, [shadersDir]);
+        Assert.True(status == 0 && spvBytes != null, $"Failed compiling wavefront_primary.slang: {errors}");
 
-        void** vtable = *(void***)handler.NativePointer;
-        var qiFunc = (delegate* unmanaged<void*, Guid*, void**, int>)vtable[0];
-        var loadSourceFunc = (delegate* unmanaged<void*, char*, void**, int>)vtable[3];
+        // OpExtension opcode = 10, OpCapability opcode = 17
+        bool hasRayQueryCapability = false;
+        bool hasRayQueryExtension = false;
 
-        Guid iidUnknown = new("00000000-0000-0000-C000-000000000046");
-        Guid iidIncludeHandler = new("7FC41582-D611-4457-B0A6-1BD680FB1390");
-        Guid iidBlobUtf8 = new("3DA636C9-BA71-4024-A301-30CBF125305B");
-        Guid iidRandom = Guid.NewGuid();
-
-        void* ppv = null;
-        int hr = qiFunc(handler.NativePointer, &iidIncludeHandler, &ppv);
-        Assert.Equal(0, hr);
-        Assert.Equal((nint)handler.NativePointer, (nint)ppv);
-
-        hr = qiFunc(handler.NativePointer, &iidUnknown, &ppv);
-        Assert.Equal(0, hr);
-        Assert.Equal((nint)handler.NativePointer, (nint)ppv);
-
-        hr = qiFunc(handler.NativePointer, &iidRandom, &ppv);
-        Assert.NotEqual(0, hr);
-        Assert.True(ppv == null);
-
-        // LoadSource on existing file
-        fixed (char* pFilename = "structs.hlsli")
+        fixed (byte* p = spvBytes)
         {
-            void* pBlob = null;
-            hr = loadSourceFunc(handler.NativePointer, pFilename, &pBlob);
-            Assert.Equal(0, hr);
-            Assert.True(pBlob != null);
+            uint* words = (uint*)p;
+            int totalWords = spvBytes.Length / 4;
+            int i = 5;
 
-            if (pBlob != null)
+            while (i < totalWords)
             {
-                void** blobVtable = *(void***)pBlob;
-                var blobQiFunc = (delegate* unmanaged<void*, Guid*, void**, int>)blobVtable[0];
-                var blobReleaseFunc = (delegate* unmanaged<void*, uint>)blobVtable[2];
-                var getBufPtrFunc = (delegate* unmanaged<void*, void*>)blobVtable[3];
-                var getBufSizeFunc = (delegate* unmanaged<void*, nuint>)blobVtable[4];
-                var getEncodingFunc = (delegate* unmanaged<void*, int*, uint*, int>)blobVtable[5];
-                var getStringPtrFunc = (delegate* unmanaged<void*, byte*>)blobVtable[6];
-                var getStringLenFunc = (delegate* unmanaged<void*, nuint>)blobVtable[7];
+                uint word = words[i];
+                uint opCode = word & 0xFFFF;
+                uint wordCount = (word >> 16) & 0xFFFF;
+                if (wordCount == 0 || i + wordCount > totalWords) break;
 
-                nuint blobSize = getBufSizeFunc(pBlob);
-                void* bufPtr = getBufPtrFunc(pBlob);
-                Assert.True(blobSize > 0 && bufPtr != null);
+                // OpCapability (17): operand at words[i + 1]
+                if (opCode == 17 && wordCount >= 2)
+                {
+                    uint cap = words[i + 1];
+                    // RayQueryKHR = 4472
+                    if (cap == 4472)
+                    {
+                        hasRayQueryCapability = true;
+                    }
+                }
+                // OpExtension (10): string literal starting at words[i + 1]
+                else if (opCode == 10 && wordCount >= 2)
+                {
+                    var chars = new List<byte>();
+                    for (int w = 1; w < wordCount; w++)
+                    {
+                        uint charWord = words[i + w];
+                        for (int b = 0; b < 4; b++)
+                        {
+                            byte c = (byte)((charWord >> (b * 8)) & 0xFF);
+                            if (c == 0) goto DoneExt;
+                            chars.Add(c);
+                        }
+                    }
+                DoneExt:
+                    string extName = System.Text.Encoding.UTF8.GetString(chars.ToArray());
+                    if (extName.Contains("ray_query"))
+                    {
+                        hasRayQueryExtension = true;
+                    }
+                }
 
-                int known = 0;
-                uint codePage = 0;
-                hr = getEncodingFunc(pBlob, &known, &codePage);
-                Assert.True(hr == 0 && known == 1 && codePage == 65001);
-
-                void* pBlobQi = null;
-                hr = blobQiFunc(pBlob, &iidBlobUtf8, &pBlobQi);
-                Assert.True(hr == 0 && pBlobQi == pBlob);
-
-                byte* strPtr = getStringPtrFunc(pBlob);
-                nuint strLen = getStringLenFunc(pBlob);
-                Assert.True(strPtr == bufPtr && strLen == blobSize);
-
-                blobReleaseFunc(pBlobQi);
-                uint refCount = blobReleaseFunc(pBlob);
-                Assert.Equal(0u, refCount);
+                i += (int)wordCount;
             }
         }
 
-        // LoadSource on non-existing file
-        fixed (char* pFilename = "non_existent_header_12345.hlsli")
-        {
-            void* pBlob = null;
-            hr = loadSourceFunc(handler.NativePointer, pFilename, &pBlob);
-            Assert.NotEqual(0, hr);
-            Assert.True(pBlob == null);
-        }
+        Assert.True(hasRayQueryCapability, "wavefront_primary.spv should contain RayQuery capability");
+        Assert.True(hasRayQueryExtension, "wavefront_primary.spv should contain ray_query extension");
     }
 
     [Fact]
-    public void Dxc_NestedInclude_And_IncludeGuard_Tests()
+    public void Slang_NestedInclude_And_IncludeGuard_Tests()
     {
         string shadersDir = FindShadersDirectory();
 
         // Nested Include
-        string testNestedHlsl = @"
-#include ""common.hlsli""
+        string testNestedSlang = @"
+#include ""common.slang""
 
 [shader(""miss"")]
 void main(inout Payload payload) {
@@ -245,45 +303,45 @@ void main(inout Payload payload) {
     payload.hitDistance = -1.0;
 }
 ";
-        var (nestedSpv, _, nestedStatus) = CompileHlslInProcess(testNestedHlsl, "test_nested.hlsl", [shadersDir]);
+        var (nestedSpv, _, nestedStatus) = CompileSlangInProcess(testNestedSlang, "test_nested.slang", [shadersDir]);
         Assert.True(nestedStatus == 0 && nestedSpv != null && nestedSpv.Length > 0);
 
         // Missing Include
-        string testMissingHlsl = @"
-#include ""does_not_exist.hlsli""
+        string testMissingSlang = @"
+#include ""does_not_exist.slang""
 
 [shader(""miss"")]
 void main(inout Payload payload) {
 }
 ";
-        var (missingSpv, _, missingStatus) = CompileHlslInProcess(testMissingHlsl, "test_missing.hlsl", [shadersDir]);
+        var (missingSpv, _, missingStatus) = CompileSlangInProcess(testMissingSlang, "test_missing.slang", [shadersDir]);
         Assert.True(missingStatus != 0 && missingSpv == null);
 
         // Invalid Syntax
-        string testBadSyntaxHlsl = @"
-#include ""structs.hlsli""
+        string testBadSyntaxSlang = @"
+#include ""structs.slang""
 
 [shader(""miss"")]
 void main(inout Payload payload) {
     this_is_an_invalid_statement_syntax_error @@##;
 }
 ";
-        var (badSpv, badErrors, badStatus) = CompileHlslInProcess(testBadSyntaxHlsl, "test_bad.hlsl", [shadersDir]);
+        var (badSpv, badErrors, badStatus) = CompileSlangInProcess(testBadSyntaxSlang, "test_bad.slang", [shadersDir]);
         Assert.True(badStatus != 0 && badSpv == null && !string.IsNullOrWhiteSpace(badErrors));
 
         // Include Guard Idempotency
-        string testIncludeGuardHlsl = @"
-#include ""structs.hlsli""
-#include ""sampling.hlsli""
-#include ""common.hlsli""
-#include ""structs.hlsli""
+        string testIncludeGuardSlang = @"
+#include ""structs.slang""
+#include ""sampling.slang""
+#include ""common.slang""
+#include ""structs.slang""
 
 [shader(""miss"")]
 void main(inout Payload payload) {
     payload = InitPayload();
 }
 ";
-        var (guardSpv, _, guardStatus) = CompileHlslInProcess(testIncludeGuardHlsl, "test_guard.hlsl", [shadersDir]);
+        var (guardSpv, _, guardStatus) = CompileSlangInProcess(testIncludeGuardSlang, "test_guard.slang", [shadersDir]);
         Assert.True(guardStatus == 0 && guardSpv != null);
     }
 
@@ -298,122 +356,39 @@ void main(inout Payload payload) {
             candidate = Path.Combine(current, "Assets", "Shaders");
             if (Directory.Exists(candidate)) return Path.GetFullPath(candidate);
 
-            string? parent = Path.GetDirectoryName(current);
+            string? parent = Directory.GetParent(current)?.FullName;
             if (parent == null || parent == current) break;
             current = parent;
         }
-
-        return Path.GetFullPath(@"c:\Projects\C#\MinecraftPT\MinecraftPT\Assets\Shaders");
+        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "MinecraftPT", "Assets", "Shaders"));
     }
 
-    private static (byte[]? SpvBytes, string? Errors, int Status) CompileHlslInProcess(string sourceCode, string sourcePath, List<string> includeDirs, string profile = "lib_6_3")
+    private static (byte[]? SpvBytes, string? Errors, int Status) CompileSlangInProcess(string sourceCode, string sourcePath, List<string> includeDirs)
     {
+        SlangNativeBootstrap.EnsureInitialized();
+
         try
         {
-            var dxc = DXC.GetApi();
-            Guid clsidCompiler = new Guid("73E22D93-E6CE-47F3-B5BF-F0664F39C1B0");
-            Guid iidCompiler3 = typeof(IDxcCompiler3).GUID;
-
-            void* pCompiler = null;
-            int hr = dxc.CreateInstance(ref clsidCompiler, ref iidCompiler3, ref pCompiler);
-            if (hr < 0) return (null, $"DXC CreateInstance failed with HR 0x{hr:X8}", hr);
-
-            IDxcCompiler3* compiler = (IDxcCompiler3*)pCompiler;
-            byte[] sourceBytes = System.Text.Encoding.UTF8.GetBytes(sourceCode);
-
-            var compilerArgs = new List<string>
+            var args = new List<string>
             {
-                sourcePath,
-                "-E", "main",
-                "-T", profile,
-                "-spirv",
-                "-fspv-target-env=vulkan1.3",
+                "-target", "spirv",
+                "-entry", "main",
                 "-fvk-use-dx-layout",
-                "-enable-16bit-types"
+                "-matrix-layout-column-major"
             };
 
             foreach (var inc in includeDirs)
             {
-                compilerArgs.Add("-I");
-                compilerArgs.Add(inc);
+                args.Add("-I");
+                args.Add(inc);
             }
 
-            using var includeHandler = new DxcIncludeHandler(includeDirs);
-
-            fixed (byte* pSource = sourceBytes)
-            {
-                DxcBuffer dxcBuffer = new DxcBuffer
-                {
-                    Ptr = pSource,
-                    Size = (nuint)sourceBytes.Length,
-                    Encoding = 65001
-                };
-
-                var argsPtrs = compilerArgs.Select(arg => Marshal.StringToHGlobalUni(arg)).ToArray();
-                fixed (nint* pArgs = argsPtrs)
-                {
-                    Guid riidResult = typeof(IDxcResult).GUID;
-                    void* pResult = null;
-
-                    hr = compiler->Compile(
-                        in dxcBuffer,
-                        (char**)pArgs,
-                        (uint)compilerArgs.Count,
-                        includeHandler.NativePointer,
-                        ref riidResult,
-                        ref pResult
-                    );
-
-                    foreach (var ptr in argsPtrs)
-                    {
-                        Marshal.FreeHGlobal(ptr);
-                    }
-
-                    if (hr < 0)
-                    {
-                        compiler->Release();
-                        return (null, $"Compile call failed with HR 0x{hr:X8}", hr);
-                    }
-
-                    IDxcResult* compileResult = (IDxcResult*)pResult;
-                    string? errorStr = null;
-                    IDxcBlobEncoding* errorBlob = null;
-                    compileResult->GetErrorBuffer(ref errorBlob);
-                    if (errorBlob != null)
-                    {
-                        nuint errorSize = errorBlob->GetBufferSize();
-                        if (errorSize > 0)
-                        {
-                            errorStr = Marshal.PtrToStringAnsi((IntPtr)errorBlob->GetBufferPointer(), (int)errorSize);
-                        }
-                        errorBlob->Release();
-                    }
-
-                    int status = 0;
-                    compileResult->GetStatus(ref status);
-                    byte[]? spvBytes = null;
-                    if (status >= 0)
-                    {
-                        IDxcBlob* resultBlob = null;
-                        compileResult->GetResult(ref resultBlob);
-                        if (resultBlob != null)
-                        {
-                            nuint bufSize = resultBlob->GetBufferSize();
-                            spvBytes = new byte[(int)bufSize];
-                            Marshal.Copy((IntPtr)resultBlob->GetBufferPointer(), spvBytes, 0, spvBytes.Length);
-                            resultBlob->Release();
-                        }
-                    }
-
-                    compileResult->Release();
-                    compiler->Release();
-                    return (spvBytes, errorStr, status);
-                }
-            }
+            byte[] spv = SlangCompiler.Compile(sourceCode, [.. args]);
+            return (spv, null, 0);
         }
         catch (Exception ex)
         {
-            return (null, ex.ToString(), -1);
+            return (null, ex.Message, -1);
         }
     }
 

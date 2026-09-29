@@ -4,59 +4,23 @@ using System.Runtime.CompilerServices;
 namespace MinecraftPT.Utils.Math;
 
 /// <summary>
-/// Высокопроизводительные, аллокационно-чистые генераторы низкодисперсионных последовательностей (Halton, Sobol, R2).
-/// Оптимизированы для .NET 10, SIMD и побитовых инструкций.
+/// Ааллокационно-чистые генераторы низкодисперсионных последовательностей (Halton, Sobol, R2).
 /// </summary>
 public static class LowDiscrepancy
 {
     public const float PlasticConstant = 1.324717957244746f;
-    public const float R2Alpha1 = 0.7548776662466928f; // 1 / phi_2
-    public const float R2Alpha2 = 0.5698402909980533f; // 1 / phi_2^2
+    public const float R2Alpha1 = 0.7548776662466928f;
+    public const float R2Alpha2 = 0.5698402909980533f;
     public const double R2Alpha1Double = 0.75487766624669276005;
     public const double R2Alpha2Double = 0.56984029099805326591;
+
     public const uint R2Const1 = 0xC140A7A0u; // round(Alpha1Double * 2^32)
     public const uint R2Const2 = 0x91E10DA6u; // round(Alpha2Double * 2^32)
 
-    private const float InvTwoPow32 = 2.3283064365386963e-10f; // 1.0f / 2^32
-
-    // 32 предвычисленных направляющих числа Соболя / Нидеррайтера для размерности 0 и 1
-    private static readonly uint[] SobolV0 = InitializeSobolV0();
-    private static readonly uint[] SobolV1 = InitializeSobolV1();
-
-    private static uint[] InitializeSobolV0()
-    {
-        uint[] v = new uint[32];
-        for (int k = 0; k < 32; k++)
-        {
-            v[k] = 1u << (31 - k);
-        }
-        return v;
-    }
-
-    private static uint[] InitializeSobolV1()
-    {
-        uint[] v = new uint[32];
-        for (int k = 0; k < 32; k++)
-        {
-            uint val = 0;
-            for (int j = 0; j <= k; j++)
-            {
-                // Lucas theorem: C(k, j) is odd iff (j & k) == j
-                if ((j & k) == j)
-                {
-                    val |= (1u << (31 - j));
-                }
-            }
-            v[k] = val;
-        }
-        return v;
-    }
+    private const float InvTwoPow32 = 1.0f / 4294967296.0f; // 2^-32 (точное float32)
 
     #region Bit Manipulation
 
-    /// <summary>
-    /// Побитовая реверсия 32-битного целого беззнакового числа.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint ReverseBits(uint x)
     {
@@ -67,72 +31,67 @@ public static class LowDiscrepancy
         return (x << 16) | (x >> 16);
     }
 
+    /// <summary>
+    /// Быстрое умножение вектора на бинарную матрицу Паскаля над GF(2) (Ahmed, EGSR 2024).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static uint MultiplyPascalMatrix(uint v)
+    {
+        v ^= v << 16;
+        v ^= (v & 0x00FF00FFu) << 8;
+        v ^= (v & 0x0F0F0F0Fu) << 4;
+        v ^= (v & 0x33333333u) << 2;
+        v ^= (v & 0x55555555u) << 1;
+        return v;
+    }
+
     #endregion
 
     #region Halton & Radical Inverse
 
-    /// <summary>
-    /// Радикальная инверсия Ван дер Корпута по основанию 2.
-    /// Выполняется через побитовую реверсию 32-битного целого.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float RadicalInverseBase2(uint index)
-    {
-        return ReverseBits(index) * InvTwoPow32;
-    }
+        => ReverseBits(index) * InvTwoPow32;
 
-    /// <summary>
-    /// Радикальная инверсия Ван дер Корпута по основанию 3.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float RadicalInverseBase3(uint index)
     {
-        float result = 0f;
-        float f = 1.0f / 3.0f;
+        uint reversed = 0;
+        uint divisor = 1;
         uint i = index;
         while (i > 0)
         {
-            result += f * (i % 3);
-            i /= 3;
-            f *= (1.0f / 3.0f);
+            uint next = i / 3;
+            reversed = reversed * 3 + (i - next * 3);
+            divisor *= 3;
+            i = next;
         }
-        return result;
+        return (float)reversed / divisor;
     }
 
-    /// <summary>
-    /// Обобщенная радикальная инверсия по произвольному основанию base >= 2.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float RadicalInverse(uint index, uint @base)
     {
         if (@base == 2) return RadicalInverseBase2(index);
         if (@base == 3) return RadicalInverseBase3(index);
 
-        float result = 0f;
-        float invBase = 1.0f / @base;
-        float f = invBase;
+        uint reversed = 0;
+        uint divisor = 1;
         uint i = index;
         while (i > 0)
         {
-            result += f * (i % @base);
-            i /= @base;
-            f *= invBase;
+            uint next = i / @base;
+            reversed = reversed * @base + (i - next * @base);
+            divisor *= @base;
+            i = next;
         }
-        return result;
+        return (float)reversed / divisor;
     }
 
-    /// <summary>
-    /// Генерация 2D точки последовательности Халтона (основания 2 и 3) в диапазоне [0, 1)^2.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 Halton2D(uint index)
-    {
-        return new Vector2(RadicalInverseBase2(index), RadicalInverseBase3(index));
-    }
+        => new Vector2(RadicalInverseBase2(index), RadicalInverseBase3(index));
 
-    /// <summary>
-    /// Генерация субпиксельного джиттера для TAA / DLSS в диапазоне [-0.5, 0.5]^2.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 HaltonJitter(uint frameIndex, uint phaseCount = 16)
     {
@@ -144,52 +103,31 @@ public static class LowDiscrepancy
 
     #region R2 Sequence (Plastic Constant)
 
-    /// <summary>
-    /// Генерация 2D точки последовательности R2 (Мартин Робертс, пластическое число).
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 R2Sample(uint index, Vector2 offset = default)
     {
-        float x = (offset.X + index * R2Alpha1) % 1.0f;
-        float y = (offset.Y + index * R2Alpha2) % 1.0f;
-        if (x < 0) x += 1.0f;
-        if (y < 0) y += 1.0f;
-        return new Vector2(x, y);
+        float x = offset.X + unchecked(index * R2Const1) * InvTwoPow32;
+        float y = offset.Y + unchecked(index * R2Const2) * InvTwoPow32;
+        return new Vector2(x - MathF.Floor(x), y - MathF.Floor(y));
     }
 
-    /// <summary>
-    /// Вычисление циклического смещения R2 с фиксированной точкой (аналог HLSL raygen.hlsl:33-35).
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 R2CycleOffset(uint cycle)
     {
         uint t1 = unchecked(cycle * R2Const1);
         uint t2 = unchecked(cycle * R2Const2);
-        return new Vector2((t1 >> 8) / 16777216.0f, (t2 >> 8) / 16777216.0f);
+        return new Vector2((t1 >> 8) * (1.0f / 16777216.0f), (t2 >> 8) * (1.0f / 16777216.0f));
     }
 
     #endregion
 
-    #region Sobol Sequence (Antonov-Saleev / Niederreiter)
+    #region Sobol Sequence
 
-    /// <summary>
-    /// Генерация 2D сэмпла Соболя / Нидеррайтера (0,2)-последовательности по индексу i.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 Sobol2D(uint index)
     {
-        uint x0 = 0;
-        uint x1 = 0;
-
-        for (int k = 0; k < 32 && (index >> k) > 0; k++)
-        {
-            if (((index >> k) & 1) != 0)
-            {
-                x0 ^= SobolV0[k];
-                x1 ^= SobolV1[k];
-            }
-        }
-
+        uint x0 = ReverseBits(index);
+        uint x1 = MultiplyPascalMatrix(x0);
         return new Vector2(x0 * InvTwoPow32, x1 * InvTwoPow32);
     }
 

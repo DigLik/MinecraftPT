@@ -23,7 +23,8 @@ public unsafe class DynamicMeshPoolDrainTests
 #pragma warning disable CS9216
         poolType.GetField("_allocLock", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new Lock());
 #pragma warning restore CS9216
-        poolType.GetField("_vertexChunks", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new List<DynamicMeshPool.BufferChunk>());
+        poolType.GetField("_liveAllocations", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new HashSet<MeshAllocation>());
+        poolType.GetField("_vertexChunks",BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new List<DynamicMeshPool.BufferChunk>());
         poolType.GetField("_indexChunks", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new List<DynamicMeshPool.BufferChunk>());
         poolType.GetField("_blasChunks", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new List<DynamicMeshPool.BufferChunk>());
         poolType.GetField("_stagingBuffers", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pool, new VulkanBuffer?[3]);

@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 
 using MinecraftPT.Utils.Math;
 
@@ -32,4 +32,10 @@ public struct CameraData
     // 16 bytes
     public Vector3 CameraFwd;
     public float JitterY;
+
+    // 16 bytes
+    public uint CameraMediumId;
+    public float CameraMediumIor;
+    public float Time;
+    public float PrevTime;
 }

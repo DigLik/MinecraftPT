@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 
+using Microsoft.Extensions.Logging;
+
 namespace MinecraftPT.Streamline;
 
 /// <summary>
@@ -131,6 +133,40 @@ public static unsafe partial class StreamlineNative
     public static partial int slGetFeatureFunction(uint feature, byte* functionName, void** function);
 
     /// <summary>
+    /// Загружает указатель на функцию технологии через <see cref="slGetFeatureFunction"/> с единообразной диагностикой ошибок.
+    /// При ошибке (код результата не <see cref="Result.eOk"/> или нулевой указатель) пишет сообщение в консоль
+    /// и сохраняет первый код ошибки в <paramref name="firstError"/>.
+    /// </summary>
+    /// <param name="feature">Идентификатор технологии (<see cref="Feature"/>).</param>
+    /// <param name="functionName">Имя функции в формате UTF-8 с завершающим нулём.</param>
+    /// <param name="firstError">Первый зафиксированный код ошибки (остаётся <see cref="Result.eOk"/>, если ошибок не было).</param>
+    /// <returns>Указатель на функцию или <see langword="null"/> при ошибке.</returns>
+    internal static void* LoadFeatureFunction(Feature feature, ReadOnlySpan<byte> functionName, ref Result firstError)
+    {
+        void* func = null;
+        Result res;
+        fixed (byte* name = functionName)
+        {
+            res = (Result)slGetFeatureFunction((uint)feature, name, &func);
+        }
+
+        if (res != Result.eOk || func == null)
+        {
+            if (res == Result.eOk)
+                res = Result.eErrorMissingOrInvalidAPI;
+
+            string fnName = System.Text.Encoding.UTF8.GetString(functionName.TrimEnd((byte)0));
+            StreamlineAPI.Logger.LogWarning("slGetFeatureFunction({Feature}, \"{Function}\") failed: {Result}", feature, fnName, res);
+
+            if (firstError == Result.eOk)
+                firstError = res;
+            return null;
+        }
+
+        return func;
+    }
+
+    /// <summary>
     /// Перехватываемый Streamline вызов презентации кадра очереди Vulkan <c>vkQueuePresentKHR</c>.
     /// Выполняет завершающие операции технологий (например, DLSS Frame Generation) перед выводом на экран.
     /// </summary>
@@ -139,4 +175,26 @@ public static unsafe partial class StreamlineNative
     /// <returns>Результат выполнения Vulkan (<c>VkResult</c>).</returns>
     [LibraryImport(DllName, EntryPoint = "vkQueuePresentKHR")]
     public static partial int vkQueuePresentKHR(void* queue, void* presentInfo);
+
+    /// <summary>
+    /// Перехватываемый Streamline вызов создания swapchain Vulkan <c>vkCreateSwapchainKHR</c>.
+    /// Позволяет плагину Reflex внедрить <c>VkSwapchainLatencyCreateInfoNV</c> и зарегистрировать swapchain.
+    /// </summary>
+    /// <param name="device">Логическое устройство Vulkan (<c>VkDevice</c>).</param>
+    /// <param name="createInfo">Указатель на структуру параметров создания <c>VkSwapchainCreateInfoKHR</c>.</param>
+    /// <param name="allocator">Опциональный указатель на <c>VkAllocationCallbacks</c> (или <see langword="null"/>).</param>
+    /// <param name="swapchain">Указатель на возвращаемый дескриптор <c>VkSwapchainKHR</c>.</param>
+    /// <returns>Результат выполнения Vulkan (<c>VkResult</c>).</returns>
+    [LibraryImport(DllName, EntryPoint = "vkCreateSwapchainKHR")]
+    public static partial int vkCreateSwapchainKHR(void* device, void* createInfo, void* allocator, ulong* swapchain);
+
+    /// <summary>
+    /// Перехватываемый Streamline вызов уничтожения swapchain Vulkan <c>vkDestroySwapchainKHR</c>.
+    /// Уведомляет плагин Reflex перед освобождением swapchain.
+    /// </summary>
+    /// <param name="device">Логическое устройство Vulkan (<c>VkDevice</c>).</param>
+    /// <param name="swapchain">Дескриптор уничтожаемого <c>VkSwapchainKHR</c>.</param>
+    /// <param name="allocator">Опциональный указатель на <c>VkAllocationCallbacks</c> (или <see langword="null"/>).</param>
+    [LibraryImport(DllName, EntryPoint = "vkDestroySwapchainKHR")]
+    public static partial void vkDestroySwapchainKHR(void* device, ulong swapchain, void* allocator);
 }

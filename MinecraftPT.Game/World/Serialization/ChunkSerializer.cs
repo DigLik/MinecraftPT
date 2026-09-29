@@ -27,16 +27,45 @@ public static unsafe class ChunkSerializer
         return new PooledChunkData(buffer, maxLen);
     }
 
+    private const int HeaderSize = 2;
+
     public static void Deserialize(ReadOnlySpan<byte> data, ref ChunkSection chunk)
     {
+        if (!TryDeserialize(data, ref chunk, out string? error))
+            throw new InvalidDataException($"Corrupt chunk data at {chunk.Position}: {error}");
+    }
+
+    public static bool TryDeserialize(ReadOnlySpan<byte> data, ref ChunkSection chunk, out string? error)
+    {
+        if (data.Length < HeaderSize)
+        {
+            error = $"length {data.Length} < header size {HeaderSize}";
+            return false;
+        }
+
+        byte allocatedFlag = data[1];
+        if (allocatedFlag > 1)
+        {
+            error = $"invalid allocation flag {allocatedFlag}";
+            return false;
+        }
+
+        bool isAllocated = allocatedFlag == 1;
+        int expectedLength = HeaderSize + (isAllocated ? BlocksInChunk : 0);
+        if (data.Length < expectedLength)
+        {
+            error = $"length {data.Length} < expected {expectedLength}";
+            return false;
+        }
+
+        error = null;
         chunk.UniformId = (BlockId)data[0];
-        bool isAllocated = data[1] == 1;
 
         if (isAllocated)
         {
             chunk.Allocate();
             var destSpan = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(chunk.Blocks));
-            data.Slice(2, BlocksInChunk).CopyTo(destSpan);
+            data.Slice(HeaderSize, BlocksInChunk).CopyTo(destSpan);
 
             int nonAir = 0;
             for (int i = 0; i < BlocksInChunk; i++)
@@ -46,10 +75,14 @@ public static unsafe class ChunkSerializer
         }
         else
         {
-            chunk.Free();
+            if (chunk.IsAllocated)
+            {
+                chunk.Blocks = null;
+            }
             chunk.NonAirBlockCount = chunk.UniformId == BlockId.Air ? 0 : BlocksInChunk;
         }
 
         chunk.IsModified = false;
+        return true;
     }
 }

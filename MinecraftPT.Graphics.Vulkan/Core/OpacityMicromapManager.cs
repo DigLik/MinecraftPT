@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 using MinecraftPT.Engine.Abstractions.Graphics;
 
 using Silk.NET.Vulkan;
@@ -10,6 +13,7 @@ namespace MinecraftPT.Graphics.Vulkan.Core;
 public unsafe class OpacityMicromapManager : IDisposable
 {
     private readonly VulkanDevice _device;
+    private readonly ILogger<OpacityMicromapManager> _logger;
     private MicromapEXT _micromap;
     private VulkanBuffer? _micromapBuffer;
     private VulkanBuffer? _rawBitsBuffer;
@@ -24,9 +28,11 @@ public unsafe class OpacityMicromapManager : IDisposable
         int texWidth,
         int texHeight,
         byte[][] texturePixels,
-        ReadOnlySpan<MaterialData> materials)
+        ReadOnlySpan<MaterialData> materials,
+        ILogger<OpacityMicromapManager>? logger = null)
     {
         _device = device;
+        _logger = logger ?? NullLogger<OpacityMicromapManager>.Instance;
 
         if (!_device.IsOpacityMicromapSupported || _device.ExtOpacityMicromap == null)
             return;
@@ -71,7 +77,7 @@ public unsafe class OpacityMicromapManager : IDisposable
                     if (mat.Type == 1.0f && pixels != null && pixels.Length >= texWidth * texHeight * 4)
                     {
                         // Cutout foliage/leaves
-                        BakeTriangleMask(pixels, texWidth, texHeight, t, mat.Opacity, outMask);
+                        BakeTriangleMask(pixels, texWidth, texHeight, t, 1.0f, outMask);
                     }
                     else if (mat.Type == 0.0f)
                     {
@@ -93,13 +99,15 @@ public unsafe class OpacityMicromapManager : IDisposable
                 _device,
                 rawBitsSize,
                 BufferUsageFlags.MicromapBuildInputReadOnlyBitExt | BufferUsageFlags.ShaderDeviceAddressBit | BufferUsageFlags.TransferDstBit,
-                MemoryPropertyFlags.DeviceLocalBit);
+                MemoryPropertyFlags.DeviceLocalBit,
+                isShared: true);
 
             _triangleArrayBuffer = new VulkanBuffer(
                 _device,
                 triangleArraySize,
                 BufferUsageFlags.MicromapBuildInputReadOnlyBitExt | BufferUsageFlags.ShaderDeviceAddressBit | BufferUsageFlags.TransferDstBit,
-                MemoryPropertyFlags.DeviceLocalBit);
+                MemoryPropertyFlags.DeviceLocalBit,
+                isShared: true);
 
             ulong alignedRawSize = (rawBitsSize + 255UL) & ~255UL;
             ulong stagingSize = alignedRawSize + ((triangleArraySize + 255UL) & ~255UL);
@@ -173,7 +181,8 @@ public unsafe class OpacityMicromapManager : IDisposable
                 _device,
                 Math.Max(sizeInfo.MicromapSize, 256UL),
                 BufferUsageFlags.MicromapStorageBitExt | BufferUsageFlags.ShaderDeviceAddressBit,
-                MemoryPropertyFlags.DeviceLocalBit);
+                MemoryPropertyFlags.DeviceLocalBit,
+                isShared: true);
 
             MicromapCreateInfoEXT createInfo = new()
             {
@@ -186,7 +195,7 @@ public unsafe class OpacityMicromapManager : IDisposable
 
             if (_device.ExtOpacityMicromap.CreateMicromap(_device.Device, in createInfo, null, out _micromap) != Result.Success)
             {
-                Console.WriteLine("[OpacityMicromap Error] Failed to create VkMicromapEXT!");
+                _logger.LogError("Failed to create VkMicromapEXT");
                 return;
             }
 
@@ -215,6 +224,7 @@ public unsafe class OpacityMicromapManager : IDisposable
                 CommandBufferCount = 1
             };
             _device.Vk.AllocateCommandBuffers(_device.Device, in allocInfo, out var cmd);
+            _device.NameObject(ObjectType.CommandBuffer, (ulong)cmd.Handle, "OMM build cmd");
 
             CommandBufferBeginInfo beginInfo = new() { SType = StructureType.CommandBufferBeginInfo, Flags = CommandBufferUsageFlags.OneTimeSubmitBit };
             _device.Vk.BeginCommandBuffer(cmd, in beginInfo);
@@ -244,11 +254,11 @@ public unsafe class OpacityMicromapManager : IDisposable
 
             _device.Vk.DestroyCommandPool(_device.Device, computePool, null);
 
-            Console.WriteLine($"[OpacityMicromap] Successfully built GPU micromap ({totalTriangles} triangles, {sizeInfo.MicromapSize} bytes, level 4, 2-state) on NVIDIA RTX 5080!");
+            _logger.LogInformation("Built GPU opacity micromap: {Triangles} triangles, {Bytes} bytes, level 4, 2-state", totalTriangles, sizeInfo.MicromapSize);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[OpacityMicromap Error] Build failed: {ex}");
+            _logger.LogError(ex, "Opacity micromap build failed");
         }
     }
 

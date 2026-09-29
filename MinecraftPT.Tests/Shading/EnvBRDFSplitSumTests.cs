@@ -145,4 +145,111 @@ public class EnvBRDFSplitSumTests
         Assert.True(abNeg.X >= 0f && abNeg.Y >= 0f && (abNeg.X + abNeg.Y) <= 1.05f);
         Assert.True(abOver.X >= 0f && abOver.Y >= 0f && (abOver.X + abOver.Y) <= 1.05f);
     }
+
+    private static Vector3 EvalGGXMultiScatterScale(Vector3 f0, Vector2 ab)
+    {
+        float ess = Math.Clamp(ab.X + ab.Y, 0f, 1f);
+        Vector3 favg = f0 + (Vector3.One - f0) * (1.0f / 21.0f);
+        return Vector3.One + favg * (1.0f - ess) / Math.Max(ess, 0.05f);
+    }
+
+    private static Vector3 EvalMultiScatterDiffuseWeight(Vector3 f0, Vector2 ab, float metallic)
+    {
+        Vector3 fssEss = f0 * ab.X + new Vector3(ab.Y);
+        float ess = Math.Clamp(ab.X + ab.Y, 0f, 1f);
+        float ems = 1.0f - ess;
+        Vector3 favg = f0 + (Vector3.One - f0) * (1.0f / 21.0f);
+        Vector3 fms = fssEss * favg / Vector3.Max(Vector3.One - favg * ems, new Vector3(1e-4f));
+        return (1.0f - metallic) * Vector3.Clamp(Vector3.One - (fssEss + fms * ems), Vector3.Zero, Vector3.One);
+    }
+
+    private static float MisPowerHeuristic(float pdfA, float pdfB)
+    {
+        float a = Math.Max(pdfA, 0.0f);
+        float b = Math.Max(pdfB, 0.0f);
+        float m = Math.Max(a, b);
+        if (m <= 0.0f) return 0.0f;
+        a /= m;
+        b /= m;
+        float a2 = a * a;
+        float b2 = b * b;
+        return a2 / Math.Max(a2 + b2, 1e-20f);
+    }
+
+    [Fact]
+    public void MultiScatterGGX_WhiteFurnace_And_DiffuseEnergyConservation()
+    {
+        Vector3 white = Vector3.One;
+        Vector3 goldF0 = new(1.0f, 0.766f, 0.336f);
+        Vector3 dielectricF0 = new(0.04f, 0.04f, 0.04f);
+
+        for (int r = 0; r <= 20; r++)
+        {
+            float roughness = r / 20.0f;
+            for (int nv = 1; nv <= 20; nv++)
+            {
+                float noV = nv / 20.0f;
+                Vector2 ab = EnvBRDFApproxLazarov(roughness, noV);
+                float ess = Math.Clamp(ab.X + ab.Y, 0f, 1f);
+
+                // White furnace test (F0 = 1): Ess * msScale == 1.0 whenever Ess >= 0.05
+                Vector3 whiteScale = EvalGGXMultiScatterScale(white, ab);
+                if (ess >= 0.05f)
+                {
+                    Assert.InRange(ess * whiteScale.X, 0.99f, 1.01f);
+                }
+
+                // Rough gold never darkens below single-scattering and stays monotonic with msScale >= 1
+                Vector3 goldScale = EvalGGXMultiScatterScale(goldF0, ab);
+                Assert.True(goldScale.X >= 1.0f && goldScale.Y >= 1.0f && goldScale.Z >= 1.0f);
+                Assert.True(float.IsFinite(goldScale.X) && float.IsFinite(goldScale.Y) && float.IsFinite(goldScale.Z));
+
+                // Dielectric diffuse + single-scattering specular stays bounded and strictly zero for metals
+                Vector3 kdMetal = EvalMultiScatterDiffuseWeight(goldF0, ab, 1.0f);
+                Assert.Equal(Vector3.Zero, kdMetal);
+
+                Vector3 kdDiel = EvalMultiScatterDiffuseWeight(dielectricF0, ab, 0.0f);
+                Vector3 fssEss = dielectricF0 * ab.X + new Vector3(ab.Y);
+                Assert.True(kdDiel.X >= 0f && kdDiel.X + fssEss.X <= 1.001f);
+            }
+        }
+    }
+
+    [Fact]
+    public void MisPowerHeuristic_PartitionOfUnity_And_OverflowSafe()
+    {
+        (float a, float b)[] pairs =
+        [
+            (0.3183f, 14658.15f),
+            (14658.15f, 14658.15f),
+            (5e5f, 14658.15f),
+            (1e20f, 1e19f),
+            (1e-12f, 14658.15f)
+        ];
+
+        foreach (var (a, b) in pairs)
+        {
+            float wa = MisPowerHeuristic(a, b);
+            float wb = MisPowerHeuristic(b, a);
+            Assert.True(float.IsFinite(wa) && float.IsFinite(wb));
+            Assert.InRange(wa + wb, 0.999999f, 1.000001f);
+        }
+
+        Assert.Equal(0f, MisPowerHeuristic(0f, 0f));
+        Assert.Equal(1f, MisPowerHeuristic(1e20f, 0f));
+    }
+
+    [Fact]
+    public void SunSolidAngle_MatchesDoublePrecisionCosineFormula()
+    {
+        const double sunRadius = 0.00466;
+        double expectedSolidAngle = 2.0 * Math.PI * (1.0 - Math.Cos(sunRadius));
+        const double shaderSolidAngle = 6.8221446e-5;
+        Assert.InRange(Math.Abs(expectedSolidAngle - shaderSolidAngle) / expectedSolidAngle, 0.0, 1e-6);
+
+        // Exact cone chord check avoids cancellation near cos = 1
+        double coneChord = 2.0 * Math.Sin(sunRadius * 0.5);
+        double dotBoundary = 1.0 - 0.5 * coneChord * coneChord;
+        Assert.InRange(Math.Abs(dotBoundary - Math.Cos(sunRadius)), 0.0, 1e-15);
+    }
 }

@@ -2,17 +2,21 @@
 
   <ItemGroup>
     <!-- Assets handling: Shader & Texture raw sources -->
-    <VulkanShader Include="Assets\Shaders\*.hlsl" />
-    <VulkanShaderHeader Include="Assets\Shaders\*.hlsli" />
+    <VulkanShader Include="Assets\Shaders\*.slang" Exclude="Assets\Shaders\common.slang;Assets\Shaders\sampling.slang;Assets\Shaders\structs.slang;Assets\Shaders\wavefront_structs.slang;Assets\Shaders\atmosphere.slang;Assets\Shaders\clouds.slang;Assets\Shaders\water.slang" />
+    <VulkanShaderHeader Include="Assets\Shaders\common.slang;Assets\Shaders\sampling.slang;Assets\Shaders\structs.slang;Assets\Shaders\wavefront_structs.slang;Assets\Shaders\atmosphere.slang;Assets\Shaders\clouds.slang;Assets\Shaders\water.slang" />
     <RawTexture Include="Assets\Textures\**\*.png" />
 
     <!-- Verbatim copy ALL assets by default -->
     <None Update="Assets\**" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- OVERRIDE raw sources: Keep them visible in VS but do NOT copy verbatim to Output -->
-    <None Update="Assets\Shaders\*.hlsl" CopyToOutputDirectory="Never" />
-    <None Update="Assets\Shaders\*.hlsli" CopyToOutputDirectory="Never" />
+    <None Update="Assets\Shaders\*.slang" CopyToOutputDirectory="Never" />
+    <None Update="Assets\Shaders\*.spv" CopyToOutputDirectory="Never" />
     <None Update="Assets\Textures\**\*.png" CopyToOutputDirectory="Never" />
+    <None Update="Assets\Textures\stbn_rgba_128x128x128.bin" CopyToOutputDirectory="Never" />
+    <EmbeddedResource Include="Assets\Textures\stbn_rgba_128x128x128.bin">
+      <LogicalName>MinecraftPT.Assets.Textures.stbn_rgba_128x128x128.bin</LogicalName>
+    </EmbeddedResource>
     
     <Folder Include="Assets\" />
   </ItemGroup>

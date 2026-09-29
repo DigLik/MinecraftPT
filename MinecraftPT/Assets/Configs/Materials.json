@@ -2,11 +2,7 @@
   {
     "Name": "stone",
     "TexturePath": "Assets/Textures/Blocks/stone.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "Stone",
@@ -17,11 +13,7 @@
   {
     "Name": "dirt",
     "TexturePath": "Assets/Textures/Blocks/dirt.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "Dirt",
@@ -36,11 +28,7 @@
   {
     "Name": "grass_top",
     "TexturePath": "Assets/Textures/Blocks/grass_top.ztex",
-    "Roughness": 1.0,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "Grass",
@@ -51,11 +39,7 @@
   {
     "Name": "grass_side",
     "TexturePath": "Assets/Textures/Blocks/grass_side.ztex",
-    "Roughness": 1.0,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "Grass",
@@ -66,21 +50,13 @@
   {
     "Name": "grass_side_overlay",
     "TexturePath": "Assets/Textures/Blocks/grass_side_overlay.ztex",
-    "Roughness": 1.0,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": []
   },
   {
     "Name": "oak_log_top",
     "TexturePath": "Assets/Textures/Blocks/oak_log_top.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "OakLog",
@@ -95,11 +71,7 @@
   {
     "Name": "oak_log_side",
     "TexturePath": "Assets/Textures/Blocks/oak_log_side.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "OakLog",
@@ -110,11 +82,7 @@
   {
     "Name": "oak_leaves",
     "TexturePath": "Assets/Textures/Blocks/oak_leaves.ztex",
-    "Roughness": 0.7,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Transparent",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "OakLeaves",
@@ -125,13 +93,13 @@
   {
     "Name": "glass",
     "TexturePath": "Assets/Textures/Blocks/glass.ztex",
-    "Roughness": 0.0,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Translucent",
-    "Opacity": 0.2,
     "Ior": 1.5,
-    "Absorption": 0.5,
+    "AbsorptionRGB": [
+      0.01,
+      0.01,
+      0.01
+    ],
     "Bindings": [
       {
         "Block": "Glass",
@@ -140,13 +108,37 @@
     ]
   },
   {
+    "Name": "water",
+    "TexturePath": "Assets/Textures/Blocks/water.ztex",
+    "Type": "Translucent",
+    "Ior": 1.333,
+    "AbsorptionRGB": [
+      0.15,
+      0.03,
+      0.008
+    ],
+    "Bindings": [
+      {
+        "Block": "Water",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "copper_block",
+    "TexturePath": "Assets/Textures/Blocks/copper_block.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "CopperBlock",
+        "Face": "All"
+      }
+    ]
+  },
+  {
     "Name": "iron_block",
     "TexturePath": "Assets/Textures/Blocks/iron_block.ztex",
-    "Roughness": 0.2,
-    "Metallic": 1.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "IronBlock",
@@ -155,13 +147,42 @@
     ]
   },
   {
+    "Name": "gold_block",
+    "TexturePath": "Assets/Textures/Blocks/gold_block.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "GoldBlock",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "diamond_block",
+    "TexturePath": "Assets/Textures/Blocks/diamond_block.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "DiamondBlock",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "emerald_block",
+    "TexturePath": "Assets/Textures/Blocks/emerald_block.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "EmeraldBlock",
+        "Face": "All"
+      }
+    ]
+  },
+  {
     "Name": "white_concrete",
     "TexturePath": "Assets/Textures/Blocks/white_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "WhiteConcrete",
@@ -172,11 +193,7 @@
   {
     "Name": "light_gray_concrete",
     "TexturePath": "Assets/Textures/Blocks/light_gray_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "LightGrayConcrete",
@@ -187,11 +204,7 @@
   {
     "Name": "gray_concrete",
     "TexturePath": "Assets/Textures/Blocks/gray_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "GrayConcrete",
@@ -202,11 +215,7 @@
   {
     "Name": "black_concrete",
     "TexturePath": "Assets/Textures/Blocks/black_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "BlackConcrete",
@@ -217,11 +226,7 @@
   {
     "Name": "red_concrete",
     "TexturePath": "Assets/Textures/Blocks/red_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "RedConcrete",
@@ -232,11 +237,7 @@
   {
     "Name": "orange_concrete",
     "TexturePath": "Assets/Textures/Blocks/orange_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "OrangeConcrete",
@@ -247,11 +248,7 @@
   {
     "Name": "yellow_concrete",
     "TexturePath": "Assets/Textures/Blocks/yellow_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "YellowConcrete",
@@ -262,11 +259,7 @@
   {
     "Name": "lime_concrete",
     "TexturePath": "Assets/Textures/Blocks/lime_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "LimeConcrete",
@@ -277,11 +270,7 @@
   {
     "Name": "light_blue_concrete",
     "TexturePath": "Assets/Textures/Blocks/light_blue_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "LightBlueConcrete",
@@ -292,11 +281,7 @@
   {
     "Name": "blue_concrete",
     "TexturePath": "Assets/Textures/Blocks/blue_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "BlueConcrete",
@@ -307,11 +292,7 @@
   {
     "Name": "purple_concrete",
     "TexturePath": "Assets/Textures/Blocks/purple_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "PurpleConcrete",
@@ -322,11 +303,7 @@
   {
     "Name": "magenta_concrete",
     "TexturePath": "Assets/Textures/Blocks/magenta_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "MagentaConcrete",
@@ -337,15 +314,144 @@
   {
     "Name": "pink_concrete",
     "TexturePath": "Assets/Textures/Blocks/pink_concrete.ztex",
-    "Roughness": 0.9,
-    "Metallic": 0.0,
-    "Emission": 0.0,
     "Type": "Opaque",
-    "Opacity": 1.0,
     "Bindings": [
       {
         "Block": "PinkConcrete",
         "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "sand",
+    "TexturePath": "Assets/Textures/Blocks/sand.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "Sand",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "glowstone",
+    "TexturePath": "Assets/Textures/Blocks/glowstone.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "Glowstone",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "sea_lantern",
+    "TexturePath": "Assets/Textures/Blocks/sea_lantern.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "SeaLantern",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "shroomlight",
+    "TexturePath": "Assets/Textures/Blocks/shroomlight.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "Shroomlight",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "redstone_lamp_on",
+    "TexturePath": "Assets/Textures/Blocks/redstone_lamp_on.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "RedstoneLamp",
+        "Face": "All"
+      }
+    ]
+  },
+  {
+    "Name": "ochre_froglight_top",
+    "TexturePath": "Assets/Textures/Blocks/ochre_froglight_top.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "OchreFroglight",
+        "Face": "Top"
+      },
+      {
+        "Block": "OchreFroglight",
+        "Face": "Bottom"
+      }
+    ]
+  },
+  {
+    "Name": "ochre_froglight_side",
+    "TexturePath": "Assets/Textures/Blocks/ochre_froglight_side.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "OchreFroglight",
+        "Face": "Side"
+      }
+    ]
+  },
+  {
+    "Name": "verdant_froglight_top",
+    "TexturePath": "Assets/Textures/Blocks/verdant_froglight_top.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "VerdantFroglight",
+        "Face": "Top"
+      },
+      {
+        "Block": "VerdantFroglight",
+        "Face": "Bottom"
+      }
+    ]
+  },
+  {
+    "Name": "verdant_froglight_side",
+    "TexturePath": "Assets/Textures/Blocks/verdant_froglight_side.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "VerdantFroglight",
+        "Face": "Side"
+      }
+    ]
+  },
+  {
+    "Name": "pearlescent_froglight_top",
+    "TexturePath": "Assets/Textures/Blocks/pearlescent_froglight_top.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "PearlescentFroglight",
+        "Face": "Top"
+      },
+      {
+        "Block": "PearlescentFroglight",
+        "Face": "Bottom"
+      }
+    ]
+  },
+  {
+    "Name": "pearlescent_froglight_side",
+    "TexturePath": "Assets/Textures/Blocks/pearlescent_froglight_side.ztex",
+    "Type": "Opaque",
+    "Bindings": [
+      {
+        "Block": "PearlescentFroglight",
+        "Face": "Side"
       }
     ]
   }

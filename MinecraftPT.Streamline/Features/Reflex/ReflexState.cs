@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace MinecraftPT.Streamline;
@@ -71,31 +73,20 @@ public unsafe struct ReflexState
 
     /// <summary>
     /// Представление среза (ReadOnlySpan) истории отчетов <see cref="ReflexReport"/> для 64 кадров.
+    /// Срез ссылается на память самой структуры (отслеживается GC), поэтому безопасен и для экземпляров,
+    /// размещенных в куче (поля классов, элементы массивов).
     /// </summary>
-    public ReadOnlySpan<ReflexReport> FrameReports
-    {
-        get
-        {
-            fixed (byte* p = FrameReportRaw)
-            {
-                return new ReadOnlySpan<ReflexReport>(p, ReflexFrameReportCount);
-            }
-        }
-    }
+    [UnscopedRef]
+    public ReadOnlySpan<ReflexReport> FrameReports =>
+        MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<byte, ReflexReport>(ref FrameReportRaw[0]), ReflexFrameReportCount);
 
     /// <summary>
     /// Представление среза (ReadOnlySpan) дополнительных отчетов <see cref="ReflexReport2"/> для 64 кадров.
+    /// Срез ссылается на память самой структуры (отслеживается GC).
     /// </summary>
-    public ReadOnlySpan<ReflexReport2> FrameReports2
-    {
-        get
-        {
-            fixed (byte* p = FrameReport2Raw)
-            {
-                return new ReadOnlySpan<ReflexReport2>(p, ReflexFrameReportCount);
-            }
-        }
-    }
+    [UnscopedRef]
+    public ReadOnlySpan<ReflexReport2> FrameReports2 =>
+        MemoryMarshal.CreateReadOnlySpan(ref Unsafe.As<byte, ReflexReport2>(ref FrameReport2Raw[0]), ReflexFrameReportCount);
 
     /// <summary>
     /// Создает инициализированную структуру <see cref="ReflexState"/> версии 2.

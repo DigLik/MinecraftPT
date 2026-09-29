@@ -102,10 +102,21 @@ public sealed class ToroidalChunkVolume
         chunk = default;
     }
 
-    public IEnumerable<ChunkSection> GetAllValidChunks()
+    /// <summary>
+    /// Извлекает все чанки из объёма, вызывая action под блокировкой ячейки, после чего ячейка очищается.
+    /// </summary>
+    public void RemoveAll(ChunkUpdateAction action)
     {
         for (int i = 0; i < _chunks.Length; i++)
-            if (_positions[i] != new Vector3Int(int.MaxValue))
-                yield return _chunks[i];
+        {
+            lock (_locks[i])
+            {
+                if (_positions[i] == new Vector3Int(int.MaxValue)) continue;
+
+                action(ref _chunks[i]);
+                _positions[i] = new Vector3Int(int.MaxValue);
+                _chunks[i] = default;
+            }
+        }
     }
 }

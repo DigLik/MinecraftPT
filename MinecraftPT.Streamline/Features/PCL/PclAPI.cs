@@ -105,21 +105,28 @@ public static unsafe class PclAPI
     /// Загружает функциональные указатели библиотеки PCL через метод <see cref="StreamlineNative.slGetFeatureFunction"/>.
     /// Должен вызываться после инициализации графического устройства.
     /// </summary>
-    public static void LoadFunctions()
+    /// <returns><see cref="Result.eOk"/>, если все функции загружены; иначе код первой ошибки (подробности пишутся в консоль).</returns>
+    public static Result LoadFunctions()
     {
-        void* func = null;
-        fixed (byte* name = "slPCLSetMarker\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeaturePCL, name, &func);
-        SetMarkerPtr = (delegate* unmanaged[Cdecl]<PCLMarker, FrameToken*, int>)func;
+        Result firstError = Result.eOk;
 
-        func = null;
-        fixed (byte* name = "slPCLSetOptions\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeaturePCL, name, &func);
-        SetOptionsPtr = (delegate* unmanaged[Cdecl]<PCLOptions*, int>)func;
+        SetMarkerPtr = (delegate* unmanaged[Cdecl]<PCLMarker, FrameToken*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeaturePCL, "slPCLSetMarker\0"u8, ref firstError);
+        SetOptionsPtr = (delegate* unmanaged[Cdecl]<PCLOptions*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeaturePCL, "slPCLSetOptions\0"u8, ref firstError);
+        GetStatePtr = (delegate* unmanaged[Cdecl]<PCLState*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeaturePCL, "slPCLGetState\0"u8, ref firstError);
 
-        func = null;
-        fixed (byte* name = "slPCLGetState\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeaturePCL, name, &func);
-        GetStatePtr = (delegate* unmanaged[Cdecl]<PCLState*, int>)func;
+        return firstError;
+    }
+
+    /// <summary>
+    /// Сбрасывает все функциональные указатели PCL (например, после <c>slShutdown</c>), после чего <see cref="IsLoaded"/> возвращает <see langword="false"/>.
+    /// </summary>
+    public static void Reset()
+    {
+        SetMarkerPtr = null;
+        SetOptionsPtr = null;
+        GetStatePtr = null;
     }
 }

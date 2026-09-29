@@ -31,7 +31,7 @@ public sealed partial class EngineApp : IDisposable
         ChunkPosition = Vector3Int.Zero,
         LocalPosition = Vector3.Zero,
         SunDirection = new(0, 0, 1, 0),
-        SamplesPerPixel = 1
+        SamplesPerPixel = 4
     };
 
     public ref CameraData CameraRef => ref _camera;
@@ -60,7 +60,6 @@ public sealed partial class EngineApp : IDisposable
     private void OnUpdate(double dt)
     {
         _inputManager.OnUpdate(dt);
-        _renderPipeline.ClearDraws();
 
         var time = new Time { DeltaTime = dt, TotalTime = _totalTime += dt };
 

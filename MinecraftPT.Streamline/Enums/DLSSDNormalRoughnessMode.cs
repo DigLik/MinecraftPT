@@ -18,10 +18,5 @@ public enum DLSSDNormalRoughnessMode : uint
     /// Приложение записывает нормали в каналы RGB, а скаляр шероховатости — в канал A (W)
     /// единой текстуры (<see cref="BufferType.kBufferTypeNormalRoughness"/>).
     /// </summary>
-    ePacked,
-
-    /// <summary>
-    /// Служебное значение количества элементов перечисления.
-    /// </summary>
-    eCount
+    ePacked = 1
 }

@@ -2,6 +2,9 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 using Silk.NET.Vulkan;
 
 using Semaphore = Silk.NET.Vulkan.Semaphore;
@@ -88,8 +91,11 @@ public unsafe class DynamicMeshPool : IDisposable
     private static ulong AlignUp(ulong size, ulong alignment) => (size + alignment - 1) & ~(alignment - 1);
 
     private readonly VulkanDevice _device;
+    private readonly ILogger<DynamicMeshPool> _logger;
     private OpacityMicromapManager? _ommManager;
     private readonly Lock _allocLock = new();
+    // Живые аллокации: их BLAS нужно уничтожить при Dispose, даже если меш так и не был удалён
+    private readonly HashSet<MeshAllocation> _liveAllocations = [];
 
     public void SetOpacityMicromapManager(OpacityMicromapManager? ommManager) => _ommManager = ommManager;
 
@@ -130,9 +136,10 @@ public unsafe class DynamicMeshPool : IDisposable
     private Semaphore _timelineSemaphore;
     private ulong _submitCounter = 0;
 
-    public DynamicMeshPool(VulkanDevice device)
+    public DynamicMeshPool(VulkanDevice device, ILogger<DynamicMeshPool>? logger = null)
     {
         _device = device;
+        _logger = logger ?? NullLogger<DynamicMeshPool>.Instance;
 
         SemaphoreTypeCreateInfo timelineInfo = new() { SType = StructureType.SemaphoreTypeCreateInfo, SemaphoreType = SemaphoreType.Timeline, InitialValue = 0 };
         SemaphoreCreateInfo semInfo = new() { SType = StructureType.SemaphoreCreateInfo, PNext = &timelineInfo };
@@ -149,12 +156,14 @@ public unsafe class DynamicMeshPool : IDisposable
 
         CommandBufferAllocateInfo allocInfo = new() { SType = StructureType.CommandBufferAllocateInfo, Level = CommandBufferLevel.Primary, CommandPool = _cmdPool, CommandBufferCount = MaxInFlight };
         fixed (CommandBuffer* pCmds = _cmds) _device.Vk.AllocateCommandBuffers(_device.Device, in allocInfo, pCmds);
+        for (int i = 0; i < MaxInFlight; i++) _device.NameObject(ObjectType.CommandBuffer, (ulong)_cmds[i].Handle, $"MeshPool BLAS build/compact cmd {i}");
 
         CommandPoolCreateInfo transferPoolInfo = new() { SType = StructureType.CommandPoolCreateInfo, Flags = CommandPoolCreateFlags.ResetCommandBufferBit, QueueFamilyIndex = _device.TransferFamilyIndex };
         _device.Vk.CreateCommandPool(_device.Device, in transferPoolInfo, null, out _transferCmdPool);
 
         CommandBufferAllocateInfo transferAllocInfo = new() { SType = StructureType.CommandBufferAllocateInfo, Level = CommandBufferLevel.Primary, CommandPool = _transferCmdPool, CommandBufferCount = MaxInFlight };
         fixed (CommandBuffer* pCmds = _transferCmds) _device.Vk.AllocateCommandBuffers(_device.Device, in transferAllocInfo, pCmds);
+        for (int i = 0; i < MaxInFlight; i++) _device.NameObject(ObjectType.CommandBuffer, (ulong)_transferCmds[i].Handle, $"MeshPool transfer cmd {i}");
 
         QueryPoolCreateInfo queryPoolInfo = new() { SType = StructureType.QueryPoolCreateInfo, QueryType = QueryType.AccelerationStructureCompactedSizeKhr, QueryCount = MaxBatchUploads };
         _device.Vk.CreateQueryPool(_device.Device, in queryPoolInfo, null, out _queryPool);
@@ -163,14 +172,14 @@ public unsafe class DynamicMeshPool : IDisposable
         _uploadThread.Start();
     }
 
-    public MeshAllocation Allocate<T>(List<T> vertices, List<ushort> indices, uint opaqueIndexCount, List<ushort>? ommIndices = null) where T : unmanaged
+    public MeshAllocation Allocate<T>(List<T> vertices, List<uint> indices, uint opaqueIndexCount, List<ushort>? ommIndices = null) where T : unmanaged
     {
         ReadOnlySpan<T> vSpan = CollectionsMarshal.AsSpan(vertices);
-        ReadOnlySpan<ushort> iSpan = CollectionsMarshal.AsSpan(indices);
+        ReadOnlySpan<uint> iSpan = CollectionsMarshal.AsSpan(indices);
         ReadOnlySpan<ushort> ommSpan = ommIndices != null ? CollectionsMarshal.AsSpan(ommIndices) : default;
 
         ulong exactVertexSize = (ulong)(vSpan.Length * sizeof(T));
-        ulong exactIndexSize = (ulong)(iSpan.Length * sizeof(ushort));
+        ulong exactIndexSize = (ulong)(iSpan.Length * sizeof(uint));
         ulong exactOmmSize = (ulong)(ommSpan.Length * sizeof(ushort));
 
         ulong alignedVertexSize = AlignUp(exactVertexSize, 256);
@@ -220,7 +229,7 @@ public unsafe class DynamicMeshPool : IDisposable
             }
         }
 
-        var alloc = new MeshAllocation(this, (uint)indices.Count, (uint)(iOffset / sizeof(ushort)), (int)(vOffset / (ulong)sizeof(T)), opaqueIndexCount, vOffset, alignedVertexSize, iOffset, alignedIndexSize)
+        var alloc = new MeshAllocation(this, (uint)indices.Count, (uint)(iOffset / sizeof(uint)), (int)(vOffset / (ulong)sizeof(T)), opaqueIndexCount, vOffset, alignedVertexSize, iOffset, alignedIndexSize)
         {
             VertexChunk = vChunk!,
             IndexChunk = iChunk!,
@@ -240,7 +249,7 @@ public unsafe class DynamicMeshPool : IDisposable
 
         if (pIndices != null && exactIndexSize > 0)
         {
-            iSpan.CopyTo(new Span<ushort>(pIndices, iSpan.Length));
+            iSpan.CopyTo(new Span<uint>(pIndices, iSpan.Length));
         }
 
         if (pOmmIndices != null && exactOmmSize > 0)
@@ -264,7 +273,23 @@ public unsafe class DynamicMeshPool : IDisposable
             Allocation = alloc
         });
 
+        lock (_allocLock) _liveAllocations.Add(alloc);
         return alloc;
+    }
+
+    /// <summary>Фактически занятые байты в пулах (ёмкость чанков минус свободные блоки) и число выделенных чанков буферов.</summary>
+    public (ulong Vertex, ulong Index, ulong Blas, int VertexChunks, int IndexChunks, int BlasChunks) GetUsage()
+    {
+        lock (_allocLock)
+        {
+            static ulong Used(List<BufferChunk> chunks, ulong capacity)
+            {
+                ulong used = 0;
+                foreach (var c in chunks) { ulong free = 0; foreach (var b in c.FreeBlocks) free += b.Size; used += capacity - free; }
+                return used;
+            }
+            return (Used(_vertexChunks, VertexChunkCapacity), Used(_indexChunks, IndexChunkCapacity), Used(_blasChunks, BlasChunkCapacity), _vertexChunks.Count, _indexChunks.Count, _blasChunks.Count);
+        }
     }
 
     public ulong GetCompletedValue()
@@ -286,7 +311,7 @@ public unsafe class DynamicMeshPool : IDisposable
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Vulkan Fatal Error] UploadLoop crashed: {ex}");
+            _logger.LogCritical(ex, "Mesh upload thread crashed, new meshes will not be uploaded");
         }
     }
 
@@ -431,11 +456,11 @@ public unsafe class DynamicMeshPool : IDisposable
                 var triangles = new AccelerationStructureGeometryTrianglesDataKHR
                 {
                     SType = StructureType.AccelerationStructureGeometryTrianglesDataKhr,
-                    VertexFormat = Format.R32G32B32Sfloat,
+                    VertexFormat = Format.R16G16B16A16Sfloat,
                     VertexData = new DeviceOrHostAddressConstKHR { DeviceAddress = alloc.VertexAddress + alloc.VertexByteOffset },
                     VertexStride = (ulong)upload.VertexStride,
                     MaxVertex = (uint)(alloc.VertexByteSize / (ulong)upload.VertexStride) - 1,
-                    IndexType = IndexType.Uint16,
+                    IndexType = IndexType.Uint32,
                     IndexData = new DeviceOrHostAddressConstKHR { DeviceAddress = alloc.IndexAddress + alloc.IndexByteOffset }
                 };
 
@@ -456,12 +481,12 @@ public unsafe class DynamicMeshPool : IDisposable
                 var triangles = new AccelerationStructureGeometryTrianglesDataKHR
                 {
                     SType = StructureType.AccelerationStructureGeometryTrianglesDataKhr,
-                    VertexFormat = Format.R32G32B32Sfloat,
+                    VertexFormat = Format.R16G16B16A16Sfloat,
                     VertexData = new DeviceOrHostAddressConstKHR { DeviceAddress = alloc.VertexAddress + alloc.VertexByteOffset },
                     VertexStride = (ulong)upload.VertexStride,
                     MaxVertex = (uint)(alloc.VertexByteSize / (ulong)upload.VertexStride) - 1,
-                    IndexType = IndexType.Uint16,
-                    IndexData = new DeviceOrHostAddressConstKHR { DeviceAddress = alloc.IndexAddress + alloc.IndexByteOffset + (upload.OpaqueIndexCount * sizeof(ushort)) }
+                    IndexType = IndexType.Uint32,
+                    IndexData = new DeviceOrHostAddressConstKHR { DeviceAddress = alloc.IndexAddress + alloc.IndexByteOffset + (upload.OpaqueIndexCount * sizeof(uint)) }
                 };
 
                 if (_ommManager != null && _ommManager.Micromap.Handle != 0 && alloc.OmmIndexChunk != null && alloc.OmmIndexAddress != 0)
@@ -683,6 +708,7 @@ public unsafe class DynamicMeshPool : IDisposable
     {
         lock (_allocLock)
         {
+            _liveAllocations.Remove(allocation);
             allocation.VertexChunk?.Free(allocation.VertexByteOffset, allocation.VertexByteSize);
             allocation.IndexChunk?.Free(allocation.IndexByteOffset, allocation.IndexByteSize);
             if (allocation.OmmIndexChunk != null && allocation.OmmIndexByteSize > 0)
@@ -701,7 +727,12 @@ public unsafe class DynamicMeshPool : IDisposable
         _isDisposed = true;
 
         _pendingUploads.CompleteAdding();
-        _uploadThread.Join(TimeSpan.FromSeconds(1));
+        // Поток загрузки пользуется пулами команд, staging- и scratch-буферами: уничтожать их при живом потоке нельзя
+        if (!_uploadThread.Join(TimeSpan.FromSeconds(30)))
+        {
+            _logger.LogError("Mesh upload thread did not stop in 30 s; GPU resources of the mesh pool are leaked to avoid use-after-free");
+            return;
+        }
 
         while (_pendingUploads.TryTake(out var pending))
         {
@@ -722,6 +753,19 @@ public unsafe class DynamicMeshPool : IDisposable
             }
         }
         _pendingUploads.Dispose();
+
+        lock (_allocLock)
+        {
+            foreach (var alloc in _liveAllocations)
+            {
+                if (alloc.Blas.Handle != 0)
+                {
+                    _device.KhrAccelerationStructure.DestroyAccelerationStructure(_device.Device, alloc.Blas, null);
+                    alloc.Blas = default;
+                }
+            }
+            _liveAllocations.Clear();
+        }
 
         if (_queryPool.Handle != 0)
         {

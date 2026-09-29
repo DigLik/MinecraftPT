@@ -1,22 +1,47 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <Content Include="$(MSBuildThisFileDirectory)binaries\x64\development\*.dll">
+  <PropertyGroup>
+    <StreamlineVersion>2.14.16</StreamlineVersion>
+    <StreamlineSha256>32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b</StreamlineSha256>
+    <StreamlineBinariesDir>$(MSBuildThisFileDirectory)binaries\x64</StreamlineBinariesDir>
+    <StreamlineVersionMarker>$(StreamlineBinariesDir)\.version</StreamlineVersionMarker>
+    <StreamlineFetchScript>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\scripts\fetch-streamline.ps1'))</StreamlineFetchScript>
+    <SkipStreamlineDownload Condition="'$(SkipStreamlineDownload)' == ''">false</SkipStreamlineDownload>
+    <StreamlineExpectedMarker>version=$(StreamlineVersion)%0Asha256=$(StreamlineSha256.ToUpperInvariant())</StreamlineExpectedMarker>
+    <_StreamlineMarkerMatches Condition="Exists('$(StreamlineVersionMarker)')">$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('$(StreamlineVersionMarker)').Replace('&#13;&#10;', '&#10;').Trim()), '^version=$(StreamlineVersion)\nsha256=$(StreamlineSha256.ToUpperInvariant())$'))</_StreamlineMarkerMatches>
+    <_StreamlineMarkerMatches Condition="'$(_StreamlineMarkerMatches)' == ''">false</_StreamlineMarkerMatches>
+  </PropertyGroup>
+
+  <Target Name="FetchStreamlineBinaries"
+          BeforeTargets="AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipStreamlineDownload)' != 'true' and '$(OS)' == 'Windows_NT' and ('$(_StreamlineMarkerMatches)' != 'True' or !Exists('$(StreamlineBinariesDir)\production\sl.interposer.dll') or !Exists('$(StreamlineBinariesDir)\development\sl.interposer.dll'))">
+    <Exec Command="where pwsh &gt;nul 2&gt;&amp;1 &amp;&amp; pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(StreamlineFetchScript)&quot; -Version &quot;$(StreamlineVersion)&quot; -ExpectedSha256 &quot;$(StreamlineSha256)&quot; -TargetDir &quot;$(StreamlineBinariesDir)&quot; -ContinueOnNetworkError || powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(StreamlineFetchScript)&quot; -Version &quot;$(StreamlineVersion)&quot; -ExpectedSha256 &quot;$(StreamlineSha256)&quot; -TargetDir &quot;$(StreamlineBinariesDir)&quot; -ContinueOnNetworkError"
+          IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_StreamlineFetchExitCode" />
+    </Exec>
+    <Warning Condition="'$(_StreamlineFetchExitCode)' == '3'"
+             Text="[Streamline] Failed to download NVIDIA Streamline v$(StreamlineVersion) binaries (offline?). Continuing build without DLSS/Reflex." />
+    <Error Condition="'$(_StreamlineFetchExitCode)' != '0' and '$(_StreamlineFetchExitCode)' != '3'"
+           Text="[Streamline] Failed to fetch or verify SHA-256 of NVIDIA Streamline v$(StreamlineVersion) binaries (exit code $(_StreamlineFetchExitCode))." />
+  </Target>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug' and '$(SkipStreamlineDownload)' != 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)binaries\x64\development\*.dll;$(MSBuildThisFileDirectory)binaries\x64\development\*.txt;$(MSBuildThisFileDirectory)binaries\x64\development\*.md">
       <Link>binaries\x64\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
 
-  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <Content Include="$(MSBuildThisFileDirectory)binaries\x64\production\*.dll">
+  <ItemGroup Condition="'$(Configuration)' != 'Debug' and '$(SkipStreamlineDownload)' != 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)binaries\x64\production\*.dll;$(MSBuildThisFileDirectory)binaries\x64\production\*.txt">
       <Link>binaries\x64\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

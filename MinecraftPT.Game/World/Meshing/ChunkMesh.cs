@@ -4,13 +4,13 @@ namespace MinecraftPT.Game.World.Meshing;
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 public record struct ChunkVertex(
-    float X, float Y, float Z,
-    uint PackedData
+    Half X, Half Y, Half Z,
+    ushort PackedData
 );
 
 public record struct ChunkMesh(
     List<ChunkVertex>? Vertices = default,
-    List<ushort>? Indices = default,
+    List<uint>? Indices = default,
     uint OpaqueIndexCount = 0,
     List<ushort>? OmmIndices = default)
 {

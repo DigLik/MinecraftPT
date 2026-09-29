@@ -8,10 +8,11 @@ namespace MinecraftPT.Engine.Abstractions;
 public interface IRenderPipeline : IDisposable
 {
     void Initialize(ReadOnlySpan<VertexElement> layout, uint stride);
-    IMesh CreateMesh<T>(List<T> vertices, List<ushort> indices, uint opaqueIndexCount = 0, List<ushort>? ommIndices = null) where T : unmanaged;
+    IMesh CreateMesh<T>(List<T> vertices, List<uint> indices, uint opaqueIndexCount = 0, List<ushort>? ommIndices = null) where T : unmanaged;
     void DeleteMesh(IMesh mesh);
     ITextureArray CreateTextureArray(int width, int height, byte[][] pixels);
     void BindTextureArray(ITextureArray textureArray);
+    void BindPbrTextures(ITextureArray albedo, ITextureArray normal, ITextureArray specular);
     void BindMaterials(ReadOnlySpan<MaterialData> materials);
     void SubmitDraw(IMesh mesh, Vector3 position);
     void ClearDraws();
@@ -21,7 +22,6 @@ public interface IRenderPipeline : IDisposable
     bool GetPredictedCamera(out Matrix4x4 view, out Matrix4x4 proj);
     void SetSimulationStart();
     void SetSimulationEnd();
-    void CycleReflexMode();
 
     /// <summary>
     /// Запрашивает сброс временной истории денойзера/масштабирования (DLSS-RR/SR) на текущем кадре

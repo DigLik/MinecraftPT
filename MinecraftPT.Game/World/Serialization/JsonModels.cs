@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace MinecraftPT.Game.World.Serialization;
 
@@ -12,12 +12,13 @@ public class MaterialDefinitionJsonModel
 {
     public required string Name { get; set; }
     public required string TexturePath { get; set; }
-    public required float Roughness { get; set; }
-    public required float Metallic { get; set; }
-    public required float Emission { get; set; }
+    public float? Roughness { get; set; }
+    public float? Metallic { get; set; }
+    public float? Emission { get; set; }
     public string? Type { get; set; }
     public float? Opacity { get; set; }
     public float? Ior { get; set; }
+    public float[]? AbsorptionRGB { get; set; }
     public float? Absorption { get; set; }
     public required List<MaterialBindingJsonModel> Bindings { get; set; }
 }

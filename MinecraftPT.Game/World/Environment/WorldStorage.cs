@@ -1,4 +1,7 @@
-﻿using MinecraftPT.Game.World.Chunks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+using MinecraftPT.Game.World.Chunks;
 using MinecraftPT.Game.World.Serialization;
 using MinecraftPT.Utils.Math;
 
@@ -6,29 +9,40 @@ namespace MinecraftPT.Game.World.Environment;
 
 public class WorldStorage : IAsyncDisposable
 {
+    // Окно прорисовки (2 * RenderDistance + 1 колонок) плюс запас на невыровненность по границам бакетов (16 чанков).
+    private readonly int MaxCachedBuckets;
+
     private readonly string _worldDirectory;
+    private readonly ILogger<Bucket> _bucketLogger;
     private readonly Dictionary<Vector3Int, Bucket> _buckets = [];
+    private readonly Dictionary<Vector3Int, Bucket> _evictingBuckets = [];
     private readonly Lock _bucketsLock = new();
 
-    public WorldStorage(string worldName)
+    public WorldStorage(string worldName, int renderDistance = DefaultRenderDistance, ILoggerFactory? loggerFactory = null)
     {
+        MaxCachedBuckets = ComputeBucketCacheLimit(renderDistance);
+        _bucketLogger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<Bucket>();
         _worldDirectory = Path.Combine(AppContext.BaseDirectory, "saves", worldName, "buckets");
         Directory.CreateDirectory(_worldDirectory);
+    }
+
+    private static int ComputeBucketCacheLimit(int renderDistance)
+    {
+        int bucketsPerAxis = ((renderDistance * 2) + 1 + 15) / 16 + 2;
+        int bucketsZ = (WorldHeightInChunks + 15) / 16;
+        return Math.Max(16, bucketsPerAxis * bucketsPerAxis * bucketsZ);
     }
 
     public bool TryLoadChunk(ref ChunkSection chunk)
     {
         var bucketPos = GetBucketPosition(chunk.Position);
-        var bucket = GetOrLoadBucket(bucketPos);
-
         var localChunkPos = GetLocalChunkPosition(chunk.Position);
-        ReadOnlySpan<byte> data = bucket.GetChunkData(localChunkPos);
-        if (data.Length != 0)
+
+        while (true)
         {
-            ChunkSerializer.Deserialize(data, ref chunk);
-            return true;
+            var result = AcquireBucket(bucketPos).TryReadChunk(localChunkPos, ref chunk);
+            if (result != BucketAccessResult.Evicted) return result == BucketAccessResult.Ok;
         }
-        return false;
     }
 
     public void SaveChunk(ref ChunkSection chunk)
@@ -36,56 +50,65 @@ public class WorldStorage : IAsyncDisposable
         if (!chunk.IsModified) return;
 
         var bucketPos = GetBucketPosition(chunk.Position);
-        var bucket = GetOrLoadBucket(bucketPos);
-
         var localChunkPos = GetLocalChunkPosition(chunk.Position);
         PooledChunkData data = ChunkSerializer.Serialize(ref chunk);
 
-        bucket.SetChunkData(localChunkPos, data);
+        while (AcquireBucket(bucketPos).SetChunkData(localChunkPos, data) == BucketAccessResult.Evicted) { }
         chunk.IsModified = false;
     }
 
-    private Bucket GetOrLoadBucket(Vector3Int bucketPos)
+    // Под глобальной блокировкой выполняется только работа со словарём; загрузка и сохранение файлов — вне её.
+    // Новый экземпляр бакета дожидается завершения сохранения вытесняемого экземпляра той же позиции перед чтением файла.
+    private Bucket AcquireBucket(Vector3Int bucketPos)
     {
+        Bucket bucket;
+        Bucket? victim = null;
+        Vector3Int victimKey = default;
+
         lock (_bucketsLock)
         {
-            if (!_buckets.TryGetValue(bucketPos, out var bucket))
+            if (!_buckets.TryGetValue(bucketPos, out bucket!))
             {
-                if (_buckets.Count >= 16)
+                if (_buckets.Count >= MaxCachedBuckets)
                 {
-                    Vector3Int oldestKey = default;
                     long oldestTick = long.MaxValue;
-                    bool found = false;
-
                     foreach (var kvp in _buckets)
                     {
                         if (kvp.Value.LastAccessTick < oldestTick)
                         {
                             oldestTick = kvp.Value.LastAccessTick;
-                            oldestKey = kvp.Key;
-                            found = true;
+                            victimKey = kvp.Key;
+                            victim = kvp.Value;
                         }
                     }
 
-                    if (found)
+                    if (victim != null)
                     {
-                        var oldestBucket = _buckets[oldestKey];
-                        if (oldestBucket.IsDirty)
-                        {
-                            oldestBucket.Save();
-                        }
-                        oldestBucket.FreeMemory();
-                        _buckets.Remove(oldestKey);
+                        _buckets.Remove(victimKey);
+                        _evictingBuckets[victimKey] = victim;
                     }
                 }
 
-                bucket = new Bucket(_worldDirectory, bucketPos);
+                _evictingBuckets.TryGetValue(bucketPos, out var predecessor);
+                bucket = new Bucket(_worldDirectory, bucketPos, predecessor, _bucketLogger);
                 _buckets[bucketPos] = bucket;
             }
 
             bucket.LastAccessTick = System.Diagnostics.Stopwatch.GetTimestamp();
-            return bucket;
         }
+
+        if (victim != null)
+        {
+            victim.Evict();
+            lock (_bucketsLock)
+            {
+                if (_evictingBuckets.TryGetValue(victimKey, out var current) && current == victim)
+                    _evictingBuckets.Remove(victimKey);
+            }
+        }
+
+        bucket.EnsureLoaded();
+        return bucket;
     }
 
     public async Task SaveAllAsync()
@@ -119,14 +142,16 @@ public class WorldStorage : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await SaveAllAsync();
+        await SaveAllAsync().ConfigureAwait(false);
+
+        List<Bucket> buckets;
         lock (_bucketsLock)
         {
-            foreach (var bucket in _buckets.Values)
-            {
-                bucket.FreeMemory();
-            }
+            buckets = [.. _buckets.Values, .. _evictingBuckets.Values];
             _buckets.Clear();
         }
+
+        foreach (var bucket in buckets)
+            bucket.Evict();
     }
 }

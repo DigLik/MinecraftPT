@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using MinecraftPT.Engine.Abstractions;
@@ -62,7 +62,7 @@ public unsafe partial class GlfwWindow : IWindow
     [LibraryImport("glfw3", EntryPoint = "glfwGetWin32Window")]
     private static partial nint GetWin32Window(WindowHandle* window);
 
-    public GlfwWindow(string title, int width, int height, double targetUps = 100.0, double targetFps = 0.0)
+    public GlfwWindow(string title, int width, int height, double targetUps = 0.0, double targetFps = 0.0, bool visible = true, bool fullscreen = false)
     {
         _title = title;
         _targetUps = targetUps;
@@ -74,8 +74,28 @@ public unsafe partial class GlfwWindow : IWindow
             throw new Exception("Failed to initialize GLFW.");
 
         _glfw.WindowHint(WindowHintClientApi.ClientApi, ClientApi.NoApi);
+        if (!visible)
+            _glfw.WindowHint(WindowHintBool.Visible, false);
 
-        _windowHandle = _glfw.CreateWindow(width, height, _title, null, null);
+        // Полноэкранный режим — на основном мониторе в его текущем видеорежиме (без смены разрешения)
+        Silk.NET.GLFW.Monitor* monitor = null;
+        if (fullscreen && visible)
+        {
+            monitor = _glfw.GetPrimaryMonitor();
+            VideoMode* mode = monitor != null ? _glfw.GetVideoMode(monitor) : null;
+            if (mode != null)
+            {
+                width = mode->Width;
+                height = mode->Height;
+                _glfw.WindowHint(WindowHintInt.RefreshRate, mode->RefreshRate);
+            }
+            else
+            {
+                monitor = null;
+            }
+        }
+
+        _windowHandle = _glfw.CreateWindow(width, height, _title, monitor, null);
         if ((nint)_windowHandle == 0)
             throw new Exception("Failed to create GLFW window.");
 
@@ -107,12 +127,19 @@ public unsafe partial class GlfwWindow : IWindow
             previousTime = currentTime;
             updateAccumulator += frameTime;
 
-            int maxUpdates = 5;
-            while (updateAccumulator >= targetUpdateTime && maxUpdates > 0)
+            if (_targetUps <= 0.0)
             {
-                Update?.Invoke(targetUpdateTime);
-                updateAccumulator -= targetUpdateTime;
-                maxUpdates--;
+                Update?.Invoke(frameTime);
+            }
+            else
+            {
+                int maxUpdates = 5;
+                while (updateAccumulator >= targetUpdateTime && maxUpdates > 0)
+                {
+                    Update?.Invoke(targetUpdateTime);
+                    updateAccumulator -= targetUpdateTime;
+                    maxUpdates--;
+                }
             }
 
             if (targetRenderTime == 0.0 || (currentTime - lastRenderTime) >= targetRenderTime)

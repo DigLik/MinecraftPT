@@ -1,6 +1,5 @@
 using System.Numerics;
 using MinecraftPT.Utils.Math;
-using MinecraftPT.Utils.Noise;
 using Xunit;
 
 namespace MinecraftPT.Tests.Sampling;

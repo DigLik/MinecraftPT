@@ -1,4 +1,4 @@
-﻿using MinecraftPT.Engine.Abstractions.Graphics;
+using MinecraftPT.Engine.Abstractions.Graphics;
 
 using Silk.NET.Vulkan;
 
@@ -34,22 +34,32 @@ public unsafe class VulkanTextureArray : ITextureArray
             }
         }
 
-        ImageCreateInfo imageInfo = new()
-        {
-            SType = StructureType.ImageCreateInfo,
-            ImageType = ImageType.Type2D,
-            Extent = new Extent3D((uint)width, (uint)height, 1),
-            MipLevels = 1,
-            ArrayLayers = layers,
-            Format = Format.R8G8B8A8Unorm,
-            Tiling = ImageTiling.Optimal,
-            InitialLayout = ImageLayout.Undefined,
-            Usage = ImageUsageFlags.TransferDstBit | ImageUsageFlags.SampledBit,
-            SharingMode = SharingMode.Exclusive,
-            Samples = SampleCountFlags.Count1Bit
-        };
+        // Заливка идёт на transfer-очереди, а чтение — на graphics/compute: без ownership transfer
+        // содержимое Exclusive-образа не определено, поэтому делим образ между семействами
+        var families = _device.SharedQueueFamilies;
+        bool concurrent = families.Length > 1;
 
-        _device.Vk.CreateImage(_device.Device, in imageInfo, null, out Image);
+        fixed (uint* pFamilies = families)
+        {
+            ImageCreateInfo imageInfo = new()
+            {
+                SType = StructureType.ImageCreateInfo,
+                ImageType = ImageType.Type2D,
+                Extent = new Extent3D((uint)width, (uint)height, 1),
+                MipLevels = 1,
+                ArrayLayers = layers,
+                Format = Format.R8G8B8A8Unorm,
+                Tiling = ImageTiling.Optimal,
+                InitialLayout = ImageLayout.Undefined,
+                Usage = ImageUsageFlags.TransferDstBit | ImageUsageFlags.SampledBit,
+                SharingMode = concurrent ? SharingMode.Concurrent : SharingMode.Exclusive,
+                QueueFamilyIndexCount = concurrent ? (uint)families.Length : 0u,
+                PQueueFamilyIndices = concurrent ? pFamilies : null,
+                Samples = SampleCountFlags.Count1Bit
+            };
+
+            _device.Vk.CreateImage(_device.Device, in imageInfo, null, out Image).Check("vkCreateImage");
+        }
 
         _device.Vk.GetImageMemoryRequirements(_device.Device, Image, out var memRequirements);
 
@@ -85,9 +95,9 @@ public unsafe class VulkanTextureArray : ITextureArray
             SType = StructureType.SamplerCreateInfo,
             MagFilter = Filter.Nearest,
             MinFilter = Filter.Nearest,
-            AddressModeU = SamplerAddressMode.Repeat,
-            AddressModeV = SamplerAddressMode.Repeat,
-            AddressModeW = SamplerAddressMode.Repeat,
+            AddressModeU = SamplerAddressMode.ClampToEdge,
+            AddressModeV = SamplerAddressMode.ClampToEdge,
+            AddressModeW = SamplerAddressMode.ClampToEdge,
             AnisotropyEnable = Vk.False,
             BorderColor = BorderColor.IntOpaqueBlack,
             UnnormalizedCoordinates = Vk.False,
@@ -126,6 +136,8 @@ public unsafe class VulkanTextureArray : ITextureArray
         }
         else if (oldLayout == ImageLayout.TransferDstOptimal && newLayout == ImageLayout.ShaderReadOnlyOptimal)
         {
+            // BeginSingleTimeCommands() runs on the transfer-only queue family (no COMPUTE_BIT);
+            // BottomOfPipeBit / None avoids VUID-vkCmdPipelineBarrier2-dstStageMask-09676 (matches STBN).
             barrier.SrcAccessMask = AccessFlags2.TransferWriteBit;
             barrier.DstAccessMask = AccessFlags2.None;
             barrier.SrcStageMask = PipelineStageFlags2.TransferBit;

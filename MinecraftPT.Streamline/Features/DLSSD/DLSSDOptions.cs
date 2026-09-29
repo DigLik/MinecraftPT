@@ -96,32 +96,32 @@ public unsafe struct DLSSDOptions
     private byte pad1, pad2, pad3;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима DLAA (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима DLAA (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset DlaaPreset;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима Quality (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима Quality (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset QualityPreset;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима Balanced (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима Balanced (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset BalancedPreset;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима Performance (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима Performance (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset PerformancePreset;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима UltraPerformance (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима UltraPerformance (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset UltraPerformancePreset;
 
     /// <summary>
-    /// Пресет модели нейросети Ray Reconstruction для режима UltraQuality (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetE"/>).
+    /// Пресет модели нейросети Ray Reconstruction для режима UltraQuality (<see cref="DLSSDPreset"/>, например <see cref="DLSSDPreset.ePresetF"/>).
     /// </summary>
     public DLSSDPreset UltraQualityPreset;
 

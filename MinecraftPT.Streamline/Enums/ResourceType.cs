@@ -14,45 +14,5 @@ public enum ResourceType : sbyte
     /// <summary>
     /// Линейный буфер GPU (<c>VkBuffer</c> / <c>ID3D12Resource</c> / <c>ID3D11Buffer</c>).
     /// </summary>
-    eBuffer,
-
-    /// <summary>
-    /// Очередь команд (<c>VkQueue</c> / <c>ID3D12CommandQueue</c>).
-    /// </summary>
-    eCommandQueue,
-
-    /// <summary>
-    /// Буфер или список команд (<c>VkCommandBuffer</c> / <c>ID3D12GraphicsCommandList</c>).
-    /// </summary>
-    eCommandBuffer,
-
-    /// <summary>
-    /// Пул командных буферов (<c>VkCommandPool</c> / <c>ID3D12CommandAllocator</c>).
-    /// </summary>
-    eCommandPool,
-
-    /// <summary>
-    /// Объект синхронизации/фенс GPU (<c>VkFence</c> / <c>ID3D12Fence</c>).
-    /// </summary>
-    eFence,
-
-    /// <summary>
-    /// Цепочка буферов отображения (Swapchain: <c>VkSwapchainKHR</c> / <c>IDXGISwapChain</c>).
-    /// </summary>
-    eSwapchain,
-
-    /// <summary>
-    /// Фенс хоста для синхронизации CPU-GPU.
-    /// </summary>
-    eHostFence,
-
-    /// <summary>
-    /// Неизвестный ресурс (известно только приведение к базовому интерфейсу IUnknown).
-    /// </summary>
-    eUnknown,
-
-    /// <summary>
-    /// Служебное значение количества типов ресурсов.
-    /// </summary>
-    eCount
+    eBuffer = 1
 }

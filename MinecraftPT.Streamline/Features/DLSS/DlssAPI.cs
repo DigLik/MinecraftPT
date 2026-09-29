@@ -136,21 +136,28 @@ public static unsafe class DlssAPI
     /// Загружает функциональные указатели библиотеки DLSS через метод <see cref="StreamlineNative.slGetFeatureFunction"/>.
     /// Должен вызываться после инициализации графического устройства (<c>slSetVulkanInfo</c> / <c>slSetD3DDevice</c>).
     /// </summary>
-    public static void LoadFunctions()
+    /// <returns><see cref="Result.eOk"/>, если все функции загружены; иначе код первой ошибки (подробности пишутся в консоль).</returns>
+    public static Result LoadFunctions()
     {
-        void* func = null;
-        fixed (byte* name = "slDLSSGetOptimalSettings\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureDLSS, name, &func);
-        GetOptimalSettingsPtr = (delegate* unmanaged[Cdecl]<DLSSOptions*, DLSSOptimalSettings*, int>)func;
+        Result firstError = Result.eOk;
 
-        func = null;
-        fixed (byte* name = "slDLSSGetState\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureDLSS, name, &func);
-        GetStatePtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, DLSSState*, int>)func;
+        GetOptimalSettingsPtr = (delegate* unmanaged[Cdecl]<DLSSOptions*, DLSSOptimalSettings*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureDLSS, "slDLSSGetOptimalSettings\0"u8, ref firstError);
+        GetStatePtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, DLSSState*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureDLSS, "slDLSSGetState\0"u8, ref firstError);
+        SetOptionsPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, DLSSOptions*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureDLSS, "slDLSSSetOptions\0"u8, ref firstError);
 
-        func = null;
-        fixed (byte* name = "slDLSSSetOptions\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureDLSS, name, &func);
-        SetOptionsPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, DLSSOptions*, int>)func;
+        return firstError;
+    }
+
+    /// <summary>
+    /// Сбрасывает все функциональные указатели DLSS (например, после <c>slShutdown</c>), после чего <see cref="IsLoaded"/> возвращает <see langword="false"/>.
+    /// </summary>
+    public static void Reset()
+    {
+        GetOptimalSettingsPtr = null;
+        GetStatePtr = null;
+        SetOptionsPtr = null;
     }
 }

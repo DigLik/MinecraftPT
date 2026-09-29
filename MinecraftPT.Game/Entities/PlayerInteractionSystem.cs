@@ -1,5 +1,8 @@
 ﻿using System.Numerics;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 using MinecraftPT.Engine.Abstractions;
 using MinecraftPT.Engine.Core;
 using MinecraftPT.Engine.ECS;
@@ -11,8 +14,10 @@ using GameWorld = MinecraftPT.Game.World.Environment.World;
 
 namespace MinecraftPT.Game.Entities;
 
-public class PlayerInteractionSystem(IInputManager inputManager, GameWorld world) : ISystem
+public class PlayerInteractionSystem(IInputManager inputManager, GameWorld world, ILogger<PlayerInteractionSystem>? logger = null) : ISystem
 {
+    private readonly ILogger<PlayerInteractionSystem> _logger = logger ?? NullLogger<PlayerInteractionSystem>.Instance;
+
     private double _breakCooldown = 0;
     private double _placeCooldown = 0;
 
@@ -156,10 +161,9 @@ public class PlayerInteractionSystem(IInputManager inputManager, GameWorld world
         return null;
     }
 
-    [System.Diagnostics.Conditional("DEBUG")]
-    private static void LogBlockChange(BlockId block)
+    private void LogBlockChange(BlockId block)
     {
-        Console.WriteLine($"[Debug] Selected build block changed to: {block}");
+        _logger.LogDebug("Selected build block changed to {Block}", block);
     }
 
     public readonly record struct RaycastResult(Vector3Int HitPosition, Vector3Int PlacePosition);

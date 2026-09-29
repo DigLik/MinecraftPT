@@ -16,6 +16,10 @@
     "Transparency": "Opaque"
   },
   {
+    "Id": "Water",
+    "Transparency": "Transparent"
+  },
+  {
     "Id": "OakLog",
     "Transparency": "Opaque"
   },
@@ -28,7 +32,23 @@
     "Transparency": "Transparent"
   },
   {
+    "Id": "CopperBlock",
+    "Transparency": "Opaque"
+  },
+  {
     "Id": "IronBlock",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "GoldBlock",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "DiamondBlock",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "EmeraldBlock",
     "Transparency": "Opaque"
   },
   {
@@ -81,6 +101,38 @@
   },
   {
     "Id": "PinkConcrete",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "Sand",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "Glowstone",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "SeaLantern",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "Shroomlight",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "RedstoneLamp",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "OchreFroglight",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "VerdantFroglight",
+    "Transparency": "Opaque"
+  },
+  {
+    "Id": "PearlescentFroglight",
     "Transparency": "Opaque"
   }
 ]

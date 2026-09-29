@@ -46,6 +46,7 @@ public unsafe class VulkanMesh : IMesh
         };
 
         _device.Vk.AllocateCommandBuffers(_device.Device, in allocInfo, out CommandBuffer cmd);
+        _device.NameObject(ObjectType.CommandBuffer, (ulong)cmd.Handle, "VulkanMesh cmd");
 
         CommandBufferBeginInfo beginInfo = new() { SType = StructureType.CommandBufferBeginInfo, Flags = CommandBufferUsageFlags.OneTimeSubmitBit };
         _device.Vk.BeginCommandBuffer(cmd, in beginInfo);

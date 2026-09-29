@@ -203,31 +203,34 @@ public static unsafe class ReflexAPI
     /// Загружает функциональные указатели библиотеки Reflex через метод <see cref="StreamlineNative.slGetFeatureFunction"/>.
     /// Должен вызываться после инициализации графического устройства.
     /// </summary>
-    public static void LoadFunctions()
+    /// <returns><see cref="Result.eOk"/>, если все функции загружены; иначе код первой ошибки (подробности пишутся в консоль).</returns>
+    public static Result LoadFunctions()
     {
-        void* func = null;
-        fixed (byte* name = "slReflexSleep\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureReflex, name, &func);
-        SleepPtr = (delegate* unmanaged[Cdecl]<FrameToken*, int>)func;
+        Result firstError = Result.eOk;
 
-        func = null;
-        fixed (byte* name = "slReflexSetOptions\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureReflex, name, &func);
-        SetOptionsPtr = (delegate* unmanaged[Cdecl]<ReflexOptions*, int>)func;
+        SleepPtr = (delegate* unmanaged[Cdecl]<FrameToken*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureReflex, "slReflexSleep\0"u8, ref firstError);
+        SetOptionsPtr = (delegate* unmanaged[Cdecl]<ReflexOptions*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureReflex, "slReflexSetOptions\0"u8, ref firstError);
+        GetStatePtr = (delegate* unmanaged[Cdecl]<ReflexState*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureReflex, "slReflexGetState\0"u8, ref firstError);
+        SetCameraDataPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, FrameToken*, ReflexCameraData*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureReflex, "slReflexSetCameraData\0"u8, ref firstError);
+        GetPredictedCameraDataPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, FrameToken*, ReflexPredictedCameraData*, int>)StreamlineNative.LoadFeatureFunction(
+            Feature.kFeatureReflex, "slReflexGetPredictedCameraData\0"u8, ref firstError);
 
-        func = null;
-        fixed (byte* name = "slReflexGetState\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureReflex, name, &func);
-        GetStatePtr = (delegate* unmanaged[Cdecl]<ReflexState*, int>)func;
+        return firstError;
+    }
 
-        func = null;
-        fixed (byte* name = "slReflexSetCameraData\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureReflex, name, &func);
-        SetCameraDataPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, FrameToken*, ReflexCameraData*, int>)func;
-
-        func = null;
-        fixed (byte* name = "slReflexGetPredictedCameraData\0"u8)
-            StreamlineNative.slGetFeatureFunction((uint)Feature.kFeatureReflex, name, &func);
-        GetPredictedCameraDataPtr = (delegate* unmanaged[Cdecl]<ViewportHandle*, FrameToken*, ReflexPredictedCameraData*, int>)func;
+    /// <summary>
+    /// Сбрасывает все функциональные указатели Reflex (например, после <c>slShutdown</c>), после чего <see cref="IsLoaded"/> возвращает <see langword="false"/>.
+    /// </summary>
+    public static void Reset()
+    {
+        SleepPtr = null;
+        SetOptionsPtr = null;
+        GetStatePtr = null;
+        SetCameraDataPtr = null;
+        GetPredictedCameraDataPtr = null;
     }
 }

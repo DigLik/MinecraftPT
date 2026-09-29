@@ -1,10 +1,9 @@
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
 using MinecraftPT.Engine.Abstractions.Graphics;
 using MinecraftPT.Game.World.Serialization;
-
-using ZstdSharp;
 
 namespace MinecraftPT.Game.World.Blocks.Services;
 
@@ -33,19 +32,32 @@ public class ResourceService : IResourceService
                 else if (mat.Type.Equals("Translucent", StringComparison.OrdinalIgnoreCase)) typeVal = 2.0f;
             }
 
+            float absR = 0f, absG = 0f, absB = 0f;
+            if (mat.AbsorptionRGB != null && mat.AbsorptionRGB.Length >= 3)
+            {
+                absR = mat.AbsorptionRGB[0];
+                absG = mat.AbsorptionRGB[1];
+                absB = mat.AbsorptionRGB[2];
+            }
+            else if (mat.Absorption.HasValue)
+            {
+                absR = absG = absB = mat.Absorption.Value;
+            }
+
             int index = RegisterTexture(mat.TexturePath, new MaterialData
             {
-                Roughness = mat.Roughness,
-                Metallic = mat.Metallic,
-                Emission = mat.Emission,
-                Opacity = mat.Opacity ?? 1.0f,
+                AbsorptionR = (Half)absR,
+                AbsorptionG = (Half)absG,
+                AbsorptionB = (Half)absB,
                 Type = typeVal,
-                Ior = mat.Ior ?? 1.0f,
-                Absorption = mat.Absorption ?? 0.0f
+                Ior = (Half)(mat.Ior ?? 1.0f),
+                Pad = mat.Name == "water" ? 1u : 0u
             }, isOpaque);
 
             if (mat.Name == "grass_side_overlay")
                 _specialMaterials[SpecialMaterialId.GrassSideOverlay] = index;
+            else if (mat.Name == "water")
+                _specialMaterials[SpecialMaterialId.Water] = index;
 
             foreach (var bind in mat.Bindings)
                 if (Enum.TryParse<BlockId>(bind.Block, out var blockId))
@@ -75,14 +87,36 @@ public class ResourceService : IResourceService
         return _materialIsOpaque[materialIndex];
     }
 
-    public byte[][] LoadTexturePixels(int sizeMap)
+    public byte[][] LoadTexturePixels(int sizeMap) => LoadTexturePixels(sizeMap, TextureMapType.Albedo);
+
+    public byte[][] LoadTexturePixels(int sizeMap, TextureMapType mapType)
     {
         byte[][] pixels = new byte[_textureFiles.Count][];
-        using var decompressor = new Decompressor();
 
         for (int i = 0; i < _textureFiles.Count; i++)
         {
-            string logicalName = "MinecraftPT." + _textureFiles[i].Replace('/', '.').Replace('\\', '.');
+            string basePath = _textureFiles[i];
+            string suffix = mapType switch
+            {
+                TextureMapType.Normal => "_n",
+                TextureMapType.Specular => "_s",
+                _ => ""
+            };
+
+            string pathWithSuffix;
+            if (string.IsNullOrEmpty(suffix))
+            {
+                pathWithSuffix = basePath;
+            }
+            else
+            {
+                string dir = Path.GetDirectoryName(basePath) ?? "";
+                string nameWithoutExt = Path.GetFileNameWithoutExtension(basePath);
+                string ext = Path.GetExtension(basePath);
+                pathWithSuffix = Path.Combine(dir, nameWithoutExt + suffix + ext).Replace('\\', '/');
+            }
+
+            string logicalName = "MinecraftPT." + pathWithSuffix.Replace('/', '.').Replace('\\', '.');
             pixels[i] = new byte[sizeMap * sizeMap * 4];
 
             using var stream = System.Reflection.Assembly.GetEntryAssembly()?.GetManifestResourceStream(logicalName);
@@ -91,16 +125,40 @@ public class ResourceService : IResourceService
                 using var ms = new MemoryStream();
                 stream.CopyTo(ms);
                 byte[] compressed = ms.ToArray();
-                decompressor.Unwrap(compressed, pixels[i]);
+                if (!ZstandardDecoder.TryDecompress(compressed, pixels[i], out int bytesWritten) || bytesWritten != pixels[i].Length)
+                    throw new InvalidDataException($"Failed to decompress texture resource '{logicalName}' (got {bytesWritten}, expected {pixels[i].Length} bytes).");
             }
             else
             {
-                for (int p = 0; p < pixels[i].Length; p += 4)
+                if (mapType == TextureMapType.Normal)
                 {
-                    pixels[i][p] = 255;
-                    pixels[i][p + 1] = 0;
-                    pixels[i][p + 2] = 255;
-                    pixels[i][p + 3] = 255;
+                    for (int p = 0; p < pixels[i].Length; p += 4)
+                    {
+                        pixels[i][p] = 128;
+                        pixels[i][p + 1] = 128;
+                        pixels[i][p + 2] = 255;
+                        pixels[i][p + 3] = 255;
+                    }
+                }
+                else if (mapType == TextureMapType.Specular)
+                {
+                    for (int p = 0; p < pixels[i].Length; p += 4)
+                    {
+                        pixels[i][p] = 0;
+                        pixels[i][p + 1] = 0;
+                        pixels[i][p + 2] = 0;
+                        pixels[i][p + 3] = 255;
+                    }
+                }
+                else
+                {
+                    for (int p = 0; p < pixels[i].Length; p += 4)
+                    {
+                        pixels[i][p] = 255;
+                        pixels[i][p + 1] = 0;
+                        pixels[i][p + 2] = 255;
+                        pixels[i][p + 3] = 255;
+                    }
                 }
             }
         }

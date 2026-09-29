@@ -5,7 +5,8 @@ public static class GameConstants
     public const int ChunkSize = 16;
     public const int BlocksInChunk = ChunkSize * ChunkSize * ChunkSize;
 
-    public const int RenderDistance = 16;
+    /// <summary>Дальность прорисовки по умолчанию; фактическое значение задаётся в settings.json (World.RenderDistance).</summary>
+    public const int DefaultRenderDistance = 128;
     public const int WorldHeightInChunks = 16;
     public const int WorldHeightInBlocks = ChunkSize * WorldHeightInChunks;
 

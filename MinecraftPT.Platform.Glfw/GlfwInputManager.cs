@@ -89,6 +89,10 @@ public unsafe class GlfwInputManager : IInputManager
         IsMouseCaptured = captured;
         _glfw.SetInputMode(_windowHandle, CursorStateAttribute.Cursor,
             captured ? CursorModeValue.CursorDisabled : CursorModeValue.CursorNormal);
+        if (_glfw.RawMouseMotionSupported())
+        {
+            _glfw.SetInputMode(_windowHandle, CursorStateAttribute.RawMouseMotion, captured);
+        }
     }
 
     private static Keys MapKey(EngineKey key) => key switch
@@ -106,6 +110,8 @@ public unsafe class GlfwInputManager : IInputManager
         EngineKey.R => Keys.R,
         EngineKey.ShiftLeft => Keys.ShiftLeft,
         EngineKey.ControlLeft => Keys.ControlLeft,
+        EngineKey.BracketLeft => Keys.LeftBracket,
+        EngineKey.BracketRight => Keys.RightBracket,
         _ => Keys.Unknown
     };
 

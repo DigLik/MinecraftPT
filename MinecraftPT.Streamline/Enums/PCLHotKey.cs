@@ -14,15 +14,5 @@ public enum PCLHotKey : short
     /// <summary>
     /// Виртуальная клавиша Windows VK_F13 (0x7C).
     /// </summary>
-    eVK_F13 = 0x7C,
-
-    /// <summary>
-    /// Виртуальная клавиша Windows VK_F14 (0x7D).
-    /// </summary>
-    eVK_F14 = 0x7D,
-
-    /// <summary>
-    /// Виртуальная клавиша Windows VK_F15 (0x7E).
-    /// </summary>
-    eVK_F15 = 0x7E,
+    eVK_F13 = 0x7C
 }

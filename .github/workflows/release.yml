@@ -15,18 +15,28 @@ jobs:
 
     steps:
     - name: Checkout Repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
-    - name: Setup .NET 10
-      uses: actions/setup-dotnet@v4
+    - name: Setup .NET 11
+      uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: '10.0.x'
+        dotnet-version: '11.0.x'
 
     - name: Install Dependencies (Windows)
       run: choco install upx -y
 
     - name: Publish .NET Project
-      run: dotnet publish MinecraftPT/MinecraftPT.csproj -c Release -r win-x64 -o ./publish_output
+      run: dotnet publish MinecraftPT/MinecraftPT.csproj -c Release -r win-x64 -o ./publish_output -p:SkipStreamlineDownload=true
+
+    - name: Bundle Streamline Fetch Script
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Path ./publish_output/scripts -Force | Out-Null
+        Copy-Item -LiteralPath scripts/fetch-streamline.ps1 -Destination ./publish_output/scripts/fetch-streamline.ps1 -Force
+        $bundled = Get-ChildItem -Path ./publish_output -Recurse -File -Include 'nvngx_dlss*.dll','sl.*.dll','WinPixEventRuntime.dll','NvLowLatencyVk.dll'
+        if ($bundled) {
+          throw "Proprietary binaries must not be bundled in CI release archive: $($bundled.FullName -join ', ')"
+        }
       
     - name: Clean up debug symbols
       shell: pwsh
@@ -43,7 +53,7 @@ jobs:
         7z a -t7z -mx=9 -mfb=273 -ms=on -m0=lzma2 ../MinecraftPT-win-x64.7z *
 
     - name: Upload Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: MinecraftPT-win-x64.7z
         path: MinecraftPT-win-x64.7z
@@ -55,18 +65,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
       - name: Publish Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_number }}
           name: "Авто-сборка #${{ github.run_number }}"
           body: |
             Автоматическая сборка из ветки `master`.
             Коммит: ${{ github.sha }}
+
+            Бинарники NVIDIA Streamline/DLSS не включены в архив. Для включения DLSS и Reflex после распаковки выполните:
+            ```powershell
+            powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-streamline.ps1 -Flat
+            ```
+            Скрипт скачает официальный архив `NVIDIA-RTX/Streamline`, проверит `SHA-256` и распакует нужные DLL в `binaries/x64/`.
           files: artifacts/*.7z
           prerelease: true

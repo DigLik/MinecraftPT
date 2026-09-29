@@ -126,7 +126,7 @@ public class PhysicsSystem(GameWorld world) : ISystem
                     var globalBlockPos = chunkPos * ChunkSize + new Vector3Int(x, y, z);
                     var blockId = world.GetBlock(globalBlockPos);
 
-                    if (blockId != BlockId.Air)
+                    if (blockId != BlockId.Air && blockId != BlockId.Water)
                     {
                         var blockLocalBox = new BoundingBox(
                             new Vector3(x, y, z),

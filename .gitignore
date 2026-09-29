@@ -15,3 +15,6 @@ obj/
 # Logs
 *.log
 log.txt
+
+# NVIDIA Streamline / DLSS proprietary binaries (fetched via scripts/fetch-streamline.ps1)
+MinecraftPT.Streamline/binaries/

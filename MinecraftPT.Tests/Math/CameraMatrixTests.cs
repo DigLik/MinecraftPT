@@ -1,4 +1,5 @@
 using System.Numerics;
+using MinecraftPT.Engine.Abstractions.Graphics;
 using MinecraftPT.Streamline;
 using SlBoolean = MinecraftPT.Streamline.Boolean;
 using Xunit;
@@ -47,5 +48,14 @@ public unsafe class CameraMatrixTests
                           System.Math.Abs(product.M44 - 1f) < 1e-4f;
 
         Assert.True(isIdentity, "PrevClipToClip must be exact inverse of ClipToPrevClip");
+    }
+
+    [Fact]
+    public void CameraData_SizeAndPrevTimeOffset_Match304ByteAbi()
+    {
+        CameraData cam = default;
+        byte* pBase = (byte*)&cam;
+        Assert.Equal(304, sizeof(CameraData));
+        Assert.Equal(300, (int)((byte*)&cam.PrevTime - pBase));
     }
 }

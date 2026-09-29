@@ -1,4 +1,4 @@
-﻿namespace MinecraftPT.Engine.Abstractions.Graphics;
+namespace MinecraftPT.Engine.Abstractions.Graphics;
 
 public enum VertexFormat
 {
@@ -6,6 +6,7 @@ public enum VertexFormat
     Float2,
     Float3,
     Float4,
+    Half4,
     Int,
     UInt
 }

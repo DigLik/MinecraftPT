@@ -1,6 +1,6 @@
-using StbImageSharp;
+using System.IO.Compression;
 
-using ZstdSharp;
+using StbImageSharp;
 
 if (args.Length < 2)
 {
@@ -14,7 +14,9 @@ string outputPath = args[1];
 using var stream = File.OpenRead(inputPath);
 var image = ImageResult.FromStream(stream, ColorComponents.RedGreenBlueAlpha);
 
-using var compressor = new Compressor(3);
-Span<byte> compressedData = compressor.Wrap(image.Data);
+int maxLen = checked((int)ZstandardEncoder.GetMaxCompressedLength(image.Data.Length));
+byte[] compressedData = new byte[maxLen];
+if (!ZstandardEncoder.TryCompress(image.Data, compressedData, out int bytesWritten, quality: 3, windowLog2: ZstandardCompressionOptions.DefaultWindowLog2))
+    throw new InvalidOperationException($"Failed to compress texture '{inputPath}' with Zstandard.");
 
-File.WriteAllBytes(outputPath, compressedData);
+File.WriteAllBytes(outputPath, compressedData.AsSpan(0, bytesWritten));

@@ -1,13 +1,14 @@
-﻿namespace MinecraftPT.Engine.Abstractions.Graphics;
+using System.Runtime.InteropServices;
 
+namespace MinecraftPT.Engine.Abstractions.Graphics;
+
+[StructLayout(LayoutKind.Sequential, Size = 16)]
 public struct MaterialData
 {
-    public float Roughness;
-    public float Metallic;
-    public float Emission;
-    public float Opacity;
+    public Half AbsorptionR;
+    public Half AbsorptionG;
+    public Half AbsorptionB;
+    public Half Ior;
     public float Type;
-    public float Ior;
-    public float Absorption;
-    public float Pad;
+    public uint Pad;
 }

@@ -7,7 +7,9 @@ using MinecraftPT.Engine.Input;
 
 namespace MinecraftPT.Game.Entities;
 
+#pragma warning disable CS9113
 public class PlayerInputSystem(IInputManager inputManager, IRenderPipeline? renderPipeline = null) : ISystem
+#pragma warning restore CS9113
 {
     private const float WalkSpeed = 10.0f;
     private const float SpeedMultiplier = 2.5f;
@@ -24,9 +26,6 @@ public class PlayerInputSystem(IInputManager inputManager, IRenderPipeline? rend
 
         if (inputManager.IsKeyDown(Key.Escape))
             inputManager.CloseWindow();
-
-        if ((inputManager.IsKey(Key.F4) && inputManager.IsKeyDown(Key.R)) || (inputManager.IsKeyDown(Key.F4) && inputManager.IsKey(Key.R)))
-            renderPipeline?.CycleReflexMode();
 
         foreach (var item in registry.GetView<VelocityComponent, TransformComponent, PlayerControlledComponent>())
         {

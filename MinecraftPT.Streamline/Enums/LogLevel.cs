@@ -7,22 +7,7 @@ namespace MinecraftPT.Streamline;
 public enum StreamlineLogLevel : uint
 {
     /// <summary>
-    /// Логирование отключено полностью.
-    /// </summary>
-    eOff = 0,
-
-    /// <summary>
     /// Стандартный уровень логирования (ошибки, критические предупреждения и ключевые события).
     /// </summary>
-    eDefault,
-
-    /// <summary>
-    /// Подробный отладочный уровень логирования (трассировка каждого кадра, тегирования ресурсов и вызовов API).
-    /// </summary>
-    eVerbose,
-
-    /// <summary>
-    /// Служебное значение количества уровней логирования.
-    /// </summary>
-    eCount
+    eDefault = 1
 }

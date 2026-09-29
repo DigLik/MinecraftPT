@@ -61,10 +61,11 @@ public unsafe class EngineContractZeroAllocTests
         public CameraData LastCamera;
 
         public void Initialize(ReadOnlySpan<VertexElement> layout, uint stride) { }
-        public IMesh CreateMesh<T>(List<T> vertices, List<ushort> indices, uint opaqueIndexCount = 0, List<ushort>? ommIndices = null) where T : unmanaged => null!;
+        public IMesh CreateMesh<T>(List<T> vertices, List<uint> indices, uint opaqueIndexCount = 0, List<ushort>? ommIndices = null) where T : unmanaged => null!;
         public void DeleteMesh(IMesh mesh) { }
         public ITextureArray CreateTextureArray(int width, int height, byte[][] pixels) => null!;
         public void BindTextureArray(ITextureArray textureArray) { }
+        public void BindPbrTextures(ITextureArray albedo, ITextureArray normal, ITextureArray specular) { }
         public void BindMaterials(ReadOnlySpan<MaterialData> materials) { }
         public void SubmitDraw(IMesh mesh, Vector3 position) { }
         public void ClearDraws() { }
@@ -78,7 +79,6 @@ public unsafe class EngineContractZeroAllocTests
         public bool GetPredictedCamera(out Matrix4x4 view, out Matrix4x4 proj) { view = Matrix4x4.Identity; proj = Matrix4x4.Identity; return false; }
         public void SetSimulationStart() { }
         public void SetSimulationEnd() { }
-        public void CycleReflexMode() { }
         public void RequestHistoryReset() { }
         public void Dispose() { }
     }

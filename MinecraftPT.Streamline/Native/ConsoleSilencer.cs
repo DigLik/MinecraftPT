@@ -77,13 +77,24 @@ public static partial class ConsoleSilencer
         public IntPtr NulHandle;
         /// <summary>Было ли выполнено перенаправление на уровне Win32 API.</summary>
         public bool IsRedirected;
-        /// <summary>Было ли выполнено перенаправление на уровне потоков CRT.</summary>
-        public bool IsCrtRedirected;
+        /// <summary>
+        /// Участвует ли контекст в подсчёте вложенности (<see langword="true"/> для любого вызова
+        /// <see cref="BeginSilence"/> в релизной сборке). Восстановление выполняет только самый внешний <see cref="EndSilence"/>.
+        /// </summary>
+        public bool IsActive;
     }
 
+    private static readonly Lock SilenceLock = new();
+    private static int _silenceDepth;
+    private static SilenceContext _activeContext;
+    private static bool _crtRedirected;
+
     /// <summary>
-    /// Начинает подавление вывода в консоль, перенаправляя дескрипторы stdout и stderr в устройство NUL.
+    /// Начинает подавление вывода в консоль, перенаправляя дескрипторы stdout и stderr (Win32 и CRT) в устройство NUL.
+    /// Win32-дескрипторы восстанавливаются в <see cref="EndSilence"/>, вывод CRT остаётся подавленным до конца процесса.
     /// В отладочных сборках подавление отключается для сохранения логов разработчика.
+    /// Потокобезопасен и поддерживает вложенность: перенаправление выполняет только самый внешний вызов,
+    /// вложенные лишь увеличивают счётчик. Каждому вызову должен соответствовать ровно один <see cref="EndSilence"/>.
     /// </summary>
     /// <returns>Контекст для последующего восстановления через <see cref="EndSilence"/>.</returns>
     public static SilenceContext BeginSilence()
@@ -94,7 +105,7 @@ public static partial class ConsoleSilencer
             OriginalStderrHandle = IntPtr.Zero,
             NulHandle = IntPtr.Zero,
             IsRedirected = false,
-            IsCrtRedirected = false
+            IsActive = false
         };
 
         if (IsDebugBuild())
@@ -102,73 +113,102 @@ public static partial class ConsoleSilencer
             return ctx;
         }
 
-        try
+        lock (SilenceLock)
         {
-            // Win32 API level redirection
-            ctx.OriginalStdoutHandle = GetStdHandle(STD_OUTPUT_HANDLE);
-            ctx.OriginalStderrHandle = GetStdHandle(STD_ERROR_HANDLE);
-
-            ctx.NulHandle = CreateFile(
-                "NUL",
-                GENERIC_WRITE,
-                FILE_SHARE_WRITE,
-                IntPtr.Zero,
-                OPEN_EXISTING,
-                0,
-                IntPtr.Zero);
-
-            if (ctx.NulHandle != (IntPtr)(-1))
+            ctx.IsActive = true;
+            if (_silenceDepth++ > 0)
             {
-                SetStdHandle(STD_OUTPUT_HANDLE, ctx.NulHandle);
-                SetStdHandle(STD_ERROR_HANDLE, ctx.NulHandle);
-                ctx.IsRedirected = true;
+                // Вложенный вызов: вывод уже подавлен внешним контекстом
+                return ctx;
             }
 
-            // CRT level redirection
-            IntPtr stdoutStream = __acrt_iob_func(1);
-            IntPtr stderrStream = __acrt_iob_func(2);
-            if (stdoutStream != IntPtr.Zero && stderrStream != IntPtr.Zero)
+            try
             {
-                freopen("NUL", "w", stdoutStream);
-                freopen("NUL", "w", stderrStream);
-                ctx.IsCrtRedirected = true;
-            }
-        }
-        catch
-        {
-            // Игнорируем ошибки перенаправления
-        }
+                // Win32 API level redirection
+                ctx.OriginalStdoutHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+                ctx.OriginalStderrHandle = GetStdHandle(STD_ERROR_HANDLE);
 
-        return ctx;
+                ctx.NulHandle = CreateFile(
+                    "NUL",
+                    GENERIC_WRITE,
+                    FILE_SHARE_WRITE,
+                    IntPtr.Zero,
+                    OPEN_EXISTING,
+                    0,
+                    IntPtr.Zero);
+
+                if (ctx.NulHandle != (IntPtr)(-1))
+                {
+                    SetStdHandle(STD_OUTPUT_HANDLE, ctx.NulHandle);
+                    SetStdHandle(STD_ERROR_HANDLE, ctx.NulHandle);
+                    ctx.IsRedirected = true;
+                }
+
+                // CRT level redirection — однократно и без восстановления. Нельзя подменять fd 1/2 через _dup2:
+                // это закрывает исходный дескриптор консоли, который закэширован в System.Console,
+                // и любой Console.WriteLine после этого бросает исключение
+                if (!_crtRedirected)
+                {
+                    IntPtr stdoutStream = __acrt_iob_func(1);
+                    IntPtr stderrStream = __acrt_iob_func(2);
+                    if (stdoutStream != IntPtr.Zero && stderrStream != IntPtr.Zero)
+                    {
+                        freopen("NUL", "w", stdoutStream);
+                        freopen("NUL", "w", stderrStream);
+                        _crtRedirected = true;
+                    }
+                }
+            }
+            catch
+            {
+                // Игнорируем ошибки перенаправления
+            }
+
+            _activeContext = ctx;
+            return ctx;
+        }
     }
 
     /// <summary>
-    /// Завершает подавление вывода в консоль и восстанавливает оригинальные дескрипторы вывода.
+    /// Завершает подавление вывода в консоль и восстанавливает оригинальные дескрипторы вывода (CRT и Win32).
+    /// Фактическое восстановление выполняется только при выходе из самого внешнего уровня вложенности.
     /// </summary>
     /// <param name="ctx">Контекст, полученный из <see cref="BeginSilence"/>.</param>
     public static void EndSilence(in SilenceContext ctx)
     {
-        if (IsDebugBuild())
+        if (IsDebugBuild() || !ctx.IsActive)
         {
             return;
         }
 
-        // Restore Win32 level redirection
-        if (ctx.IsRedirected)
+        lock (SilenceLock)
         {
-            try
+            if (_silenceDepth == 0 || --_silenceDepth > 0)
             {
-                if (ctx.OriginalStdoutHandle != IntPtr.Zero)
-                    SetStdHandle(STD_OUTPUT_HANDLE, ctx.OriginalStdoutHandle);
-                if (ctx.OriginalStderrHandle != IntPtr.Zero)
-                    SetStdHandle(STD_ERROR_HANDLE, ctx.OriginalStderrHandle);
-
-                if (ctx.NulHandle != IntPtr.Zero && ctx.NulHandle != (IntPtr)(-1))
-                    CloseHandle(ctx.NulHandle);
+                return;
             }
-            catch
+
+            // Восстанавливаем состояние, сохранённое самым внешним BeginSilence
+            var active = _activeContext;
+            _activeContext = default;
+
+            // Restore Win32 level redirection
+            if (active.IsRedirected)
             {
-                // Игнорируем ошибки восстановления
+                try
+                {
+                    if (active.OriginalStdoutHandle != IntPtr.Zero)
+                        SetStdHandle(STD_OUTPUT_HANDLE, active.OriginalStdoutHandle);
+                    if (active.OriginalStderrHandle != IntPtr.Zero)
+                        SetStdHandle(STD_ERROR_HANDLE, active.OriginalStderrHandle);
+
+                    if (active.NulHandle != IntPtr.Zero && active.NulHandle != (IntPtr)(-1))
+                        CloseHandle(active.NulHandle);
+                }
+                catch
+                {
+                    // Игнорируем ошибки восстановления
+                }
             }
         }
     }

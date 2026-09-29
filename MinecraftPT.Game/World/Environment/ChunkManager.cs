@@ -1,4 +1,4 @@
-﻿using HighPerformanceBus;
+using HighPerformanceBus;
 
 using MinecraftPT.Game.Events;
 using MinecraftPT.Game.World.Blocks;
@@ -7,9 +7,9 @@ using MinecraftPT.Utils.Math;
 
 namespace MinecraftPT.Game.World.Environment;
 
-public class ChunkManager(WorldStorage storage, IWorldGenerator generator) : IDisposable
+public class ChunkManager(WorldStorage storage, IWorldGenerator generator, int renderDistance = DefaultRenderDistance) : IDisposable
 {
-    private readonly ToroidalChunkVolume _volume = new(RenderDistance, WorldHeightInChunks);
+    private readonly ToroidalChunkVolume _volume = new(renderDistance, WorldHeightInChunks);
 
     public BlockId GetBlock(Vector3Int globalPos)
     {
@@ -45,26 +45,48 @@ public class ChunkManager(WorldStorage storage, IWorldGenerator generator) : IDi
     public bool TryGetChunk(Vector3Int chunkPos, out ChunkSection chunk)
         => _volume.TryGetChunk(chunkPos, out chunk);
 
+    public void LoadColumn(int chunkX, int chunkY)
+    {
+        bool allLoaded = true;
+        for (int z = 0; z < WorldHeightInChunks; z++)
+        {
+            if (!_volume.TryGetChunk(new Vector3Int(chunkX, chunkY, z), out _))
+            {
+                allLoaded = false;
+                break;
+            }
+        }
+        if (allLoaded) return;
+
+        ChunkSection[] column = new ChunkSection[WorldHeightInChunks];
+
+        // 1. Всегда процедурно генерируем базовую геометрию всей вертикальной колонки
+        generator.GenerateColumn(chunkX, chunkY, column);
+
+        // 2. Если на диске сохранены модифицированные игроком секции, накладываем их поверх
+        for (int z = 0; z < WorldHeightInChunks; z++)
+        {
+            storage.TryLoadChunk(ref column[z]);
+        }
+
+        for (int z = 0; z < WorldHeightInChunks; z++)
+        {
+            var pos = new Vector3Int(chunkX, chunkY, z);
+            var evictedChunk = _volume.SetChunk(pos, column[z]);
+
+            if (evictedChunk.HasValue)
+            {
+                var oldChunk = evictedChunk.Value;
+                storage.SaveChunk(ref oldChunk);
+                oldChunk.Free();
+            }
+        }
+    }
+
     public void LoadChunk(Vector3Int chunkPos)
     {
         if (_volume.TryGetChunk(chunkPos, out _)) return;
-
-        var chunk = new ChunkSection { Position = chunkPos };
-
-        if (!storage.TryLoadChunk(ref chunk))
-        {
-            generator.Generate(ref chunk);
-            chunk.IsModified = false;
-        }
-
-        var evictedChunk = _volume.SetChunk(chunkPos, chunk);
-
-        if (evictedChunk.HasValue)
-        {
-            var oldChunk = evictedChunk.Value;
-            storage.SaveChunk(ref oldChunk);
-            oldChunk.Free();
-        }
+        LoadColumn(chunkPos.X, chunkPos.Y);
     }
 
     public void UnloadChunk(Vector3Int chunkPos)
@@ -75,6 +97,14 @@ public class ChunkManager(WorldStorage storage, IWorldGenerator generator) : IDi
         {
             storage.SaveChunk(ref chunk);
             chunk.Free();
+        }
+    }
+
+    public void UnloadColumn(int chunkX, int chunkY)
+    {
+        for (int z = 0; z < WorldHeightInChunks; z++)
+        {
+            UnloadChunk(new Vector3Int(chunkX, chunkY, z));
         }
     }
 
@@ -90,13 +120,14 @@ public class ChunkManager(WorldStorage storage, IWorldGenerator generator) : IDi
         globalPos.Z & 15
     );
 
+    // Вызывать после остановки потоков генерации (ChunkRenderSystem.StopWorkers): иначе LoadColumn может
+    // вернуть в объём новые чанки после их сохранения. Каждая ячейка обрабатывается под своей блокировкой.
     public void Dispose()
     {
-        foreach (var chunk in _volume.GetAllValidChunks())
+        _volume.RemoveAll((ref chunk) =>
         {
-            var mutableChunk = chunk;
-            storage.SaveChunk(ref mutableChunk);
-            mutableChunk.Free();
-        }
+            storage.SaveChunk(ref chunk);
+            chunk.Free();
+        });
     }
 }

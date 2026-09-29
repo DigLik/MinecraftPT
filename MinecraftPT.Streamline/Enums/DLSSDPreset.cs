@@ -6,13 +6,14 @@ namespace MinecraftPT.Streamline;
 /// </summary>
 /// <remarks>
 /// <b>Важно:</b> Не путать с <see cref="DLSSPreset"/> для DLSS Super Resolution (SR).
-/// В технологии Ray Reconstruction существуют только две фиксированные архитектуры:
+/// В технологии Ray Reconstruction (SL v2.14.16) актуальны три модели Transformer:
 /// <list type="bullet">
 ///   <item><description><see cref="ePresetD"/> — 1-е поколение модели Transformer (дебют в DLSS 3.5).</description></item>
-///   <item><description><see cref="ePresetE"/> — 2-е (новейшее) поколение модели Transformer с улучшенной стабильностью тонких деталей и поддержкой направляющих прозрачности/DoF.</description></item>
+///   <item><description><see cref="ePresetE"/> — промежуточная модель Transformer 1-го поколения с поддержкой направляющей DoF.</description></item>
+///   <item><description><see cref="ePresetF"/> — новейшая модель Transformer 2-го поколения, устанавливаемая по умолчанию в DLSS 4.5 / SL 2.14+.</description></item>
 /// </list>
-/// Все остальные пресеты (<see cref="ePresetF"/>–<see cref="ePresetO"/>, включая <see cref="ePresetM"/>) в DLSS-D являются зарезервированными
-/// слотами, которые откатываются к дефолтной модели (<c>Reverts to default. Not recommended to use</c>). Популярный в комьюнити
+/// Остальные пресеты (<see cref="ePresetG"/>–<see cref="ePresetO"/>, включая <see cref="ePresetM"/>) в DLSS-D являются зарезервированными
+/// слотами, которые откатываются к дефолтной модели (<c>Reverts to default</c>). Популярный в комьюнити
 /// «Preset M» относится исключительно к апскейлеру DLSS SR (<see cref="DLSSPreset.ePresetM"/>) для режима Performance.
 /// </remarks>
 public enum DLSSDPreset : uint
@@ -28,44 +29,43 @@ public enum DLSSDPreset : uint
     ePresetD = 4,
 
     /// <summary>
-    /// Второе (новейшее) поколение Ray Reconstruction (Gen 2). Актуальная модель Transformer с повышенной
-    /// временной стабильностью, сниженным гостингом на отражениях и поддержкой направляющих прозрачности и DoF.
-    /// Рекомендуется для достижения наивысшего качества шумоподавления и реконструкции трассировки пути.
+    /// Промежуточная модель Transformer 1-го поколения с поддержкой направляющей глубины резкости (DoF guide).
     /// </summary>
     ePresetE = 5,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Новейшее поколение Ray Reconstruction (Gen 2 Transformer). Модель по умолчанию в DLSS 4.5 / Streamline 2.14+
+    /// (<c>Latest and default transformer model</c>).
     /// </summary>
     ePresetF = 6,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetG = 7,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetH = 8,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetI = 9,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetJ = 10,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetK = 11,
 
     /// <summary>
-    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
+    /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>).
     /// </summary>
     ePresetL = 12,
 
@@ -83,10 +83,5 @@ public enum DLSSDPreset : uint
     /// <summary>
     /// Зарезервировано. Откатывается к дефолтной модели (<see cref="eDefault"/>). Не рекомендуется к использованию.
     /// </summary>
-    ePresetO = 15,
-
-    /// <summary>
-    /// Служебное значение количества элементов перечисления.
-    /// </summary>
-    eCount
+    ePresetO = 15
 }
